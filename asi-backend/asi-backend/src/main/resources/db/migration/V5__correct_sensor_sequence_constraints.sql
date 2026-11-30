@@ -1,0 +1,2 @@
+ALTER TABLE rf_detections DROP CONSTRAINT IF EXISTS rf_detections_aircraft_id_mission_id_sequence_id_key;
+ALTER TABLE camera_detections DROP CONSTRAINT IF EXISTS camera_detections_aircraft_id_mission_id_sequence_id_key;
