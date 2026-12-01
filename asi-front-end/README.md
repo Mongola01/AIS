@@ -1,47 +1,55 @@
-# ASI-AIHS Ground Control Station (frontend prototype)
+# ASI-AIHS Ground Control Station
 
-Frontend-only, simulated GCS. No backend, no drone link, no real authentication. All zones, telemetry and checks are DEMO / SIMULATED.
+React frontend for the ASI backend, with an explicitly separated browser simulation mode. Authentication, mission lifecycle, backend telemetry, geofences, reports, and aircraft command queueing use the `/api/v1` backend.
 
-## Status: Phases 1-3 of 5
-Done: foundation (shell, permissions, simulated login + MFA, typed stores, validated storage); Mission Planning (map drawing, waypoint editor, survey grid, pre-flight validation); Live Operations + Overview (simulation engine, telemetry, RF/AI-camera detections, emergency commands with confirmation, scripted and manual LTE-drop offline-recovery scenario).
-Not yet built (placeholder routes): RF Intelligence, Mission History/Replay, Reports/exports, Geofence management, System Health, Settings, service worker, circular-boundary tool, location search.
+## Run locally
 
-## Live simulation notes
-- Start a demo mission from Live Operations (uses the demo survey route, or your planned mission once it is validated AND submitted).
-- One controlled 2 Hz interval drives the simulation (`useSimLoop`); speed 1x/4x/8x/16x; clock can be paused/resumed/reset.
-- Offline recovery: at ~35% of the route the LTE link drops; telemetry is buffered onboard (shown as stale); at ~55% it is restored, buffered records are merged chronologically by sequence ID, duplicate re-sent records are discarded, and the queue drains to 0. Recovered segments render dashed amber.
-- Emergency commands (Pause/Loiter, Return to Launch, Abort) require confirmation, are commander-only, are rejected while the link is lost, and change SIMULATED state only.
+1. Configure and start the backend and PostgreSQL using [BACKEND_MODULES.md](../asi-backend/asi-backend/BACKEND_MODULES.md). Provision an operator account, JWT/MFA keys, and an authenticator TOTP seed.
+2. Start the frontend:
 
-## Run
-    npm install
-    npm run dev        # http://localhost:5173
+       npm install
+       npm run dev
+
+   Vite serves `http://localhost:5173` and proxies `/api` to `http://localhost:8080`.
+3. Sign in with the provisioned operator username, password, and current six-digit authenticator code.
+
+For a deployed frontend that calls the API directly, set `VITE_API_BASE_URL` to the backend API base URL (for example, `https://api.example.test/api/v1`) and allow the frontend's exact origin in backend `ASI_ALLOWED_ORIGINS`.
+
+## Connected workflows
+
+- Sign-in uses `POST /api/v1/auth/login`; the bearer token is held in memory and is cleared on sign-out.
+- Mission validation creates or updates a backend draft and runs server-side validation. Submission is backend-signed and requires trusted authoritative geofences and signing keys. The editable browser checks and demo zones are advisory only.
+- A submitted mission can be assigned to a configured aircraft. Commander actions `loiter`, `rtl`, and `abort` are queued through `POST /api/v1/commands`; each requires confirmation. Queueing is not proof of aircraft delivery or execution. Commands can expire if not retrieved by the aircraft.
+- Live Operations reads mission telemetry, RF detections, camera detections, events, and command history from the backend. REST data is refreshed every ten seconds; the browser does not submit aircraft telemetry.
+- Reports and PDF/CSV/JSON exports are fetched from backend report endpoints. Geofences are loaded from and deactivated through the backend. System Health checks the backend liveness endpoint.
+- Aircraft synchronization and telemetry ingestion remain device-authenticated backend workflows; they are not browser API calls.
+
+## Browser simulation
+
+The demo simulator remains available and is labeled separately from backend mission data:
+
+- Start the demo mission from Live Operations when no backend mission is active. It uses a demo-only survey route.
+- A controlled 2 Hz interval drives the demo simulation; speed options are 1x/4x/8x/16x.
+- The scripted LTE interruption buffers and recovers demo telemetry. This does not alter backend telemetry.
+- RF observations, camera detections, demo zones, and demo exports are not real measurements or official airspace data.
+
+## Commands
+
     npm run build      # typecheck + production build
     npm test           # Vitest
-Login: any operator name, any password, any 6-digit code (all simulated).
 
 ## Structure
+
     src/app            App + routing
-    src/components     layout (Sidebar, Shell), forms (NumField)
-    src/features       authentication, mission-planning, live-operations (simEngine, offlineSync, map), dashboard, placeholders
-    src/components     also modals (ConfirmDialog)
-    src/services       permissions model, storage (IndexedDB draft + localStorage prefs, schema-validated)
-    src/store          Zustand: authStore, missionStore (all mutations permission-checked)
-    src/data           mock geofences / hotspots / demo polygons
-    src/styles         tokens.css, global.css
+    src/components     layout, forms, and confirmation modal
+    src/features       authentication, mission planning, live operations, reports, history, RF, operations
+    src/services       backend API, permissions, browser storage
+    src/store          Zustand auth, mission, and live-operation state
+    src/data           explicitly demo-only zones, hotspots, and routes
 
-## Dependencies
-react, react-router-dom (routing), leaflet + react-leaflet (maps), zustand (state), lucide-react (icons). Dev: vite, typescript, vitest, testing-library.
+## Operational constraints
 
-## Mock data
-`src/data/mock.ts`: demo authorized zone and restricted circle R-02 near Area 43, Lilongwe, plus two historical RF hotspots (denser waypoints). These are NOT official MACRA / Civil Aviation boundaries. Battery model: 22 min endurance, 25% RTL reserve (demo only).
-
-## Reset demo data
-Mission Planning panel, "Reset demo data" (clears IndexedDB draft and localStorage prefs).
-
-## Limitations
-- Simulated auth; role checks are UI-only. Production must enforce authorization on a backend.
-- Browser validation is advisory, not flight authorization.
-- Map tiles (OSM, Esri) need internet; they are not cached.
-
-## Production security requirements (not implemented here)
-HTTPS, real authentication and session management, backend authorization and server-side mission validation, Content Security Policy and security headers, rate limiting, audit logging, secure telemetry transport.
+- Backend roles and authorization are authoritative; the frontend permission model only controls presentation.
+- Backend mission submission intentionally fails without provisioned trusted geofences and mission signing keys.
+- The map is marked not for navigation; OpenStreetMap tiles need internet and are not cached.
+- The frontend polls REST for telemetry. It does not yet use the backend mission-scoped WebSocket.

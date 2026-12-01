@@ -22,27 +22,29 @@ const RUN_STYLE = { live: { color: '#22D3EE', weight: 4 }, recovered: { color: '
 export function LiveMap() {
   const { sim, records, rf, cam, link } = useLiveStore();
   const planned = useMissionStore((s) => s.waypoints);
+  const backendMissionId = useMissionStore((s) => s.backendMissionId);
+  const assignedAircraft = useMissionStore((s) => s.assignedAircraft);
   const plannedPts = useMemo(() => (sim ? sim.route : planned).map((p) => [p.lat, p.lng] as [number, number]), [sim?.route, planned]); // eslint-disable-line react-hooks/exhaustive-deps
   const runs = useMemo(() => toRuns(records), [records]);
-  const lastLive = useMemo(() => [...records].reverse().find((r) => r.source === 'live'), [records]);
-  const stale = link === 'lost';
+  const lastLive = useMemo(() => backendMissionId ? records.at(-1) : [...records].reverse().find((r) => r.source === 'live'), [records, backendMissionId]);
+  const stale = !backendMissionId && link === 'lost';
   const icon = useMemo(() => acIcon(lastLive?.heading ?? 0, stale), [Math.round(lastLive?.heading ?? 0), stale]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="mapwrap">
       <MapContainer center={[DEMO_CENTER.lat, DEMO_CENTER.lng]} zoom={15} scrollWheelZoom>
         <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        <DemoOverlays />
+        {!backendMissionId ? <DemoOverlays /> : null}
         <Fit pts={plannedPts} />
         {plannedPts.length > 1 ? <Polyline positions={plannedPts} pathOptions={{ color: '#94A3B8', weight: 2, dashArray: '2 6' }} /> : null}
         {runs.map((r, i) => <Polyline key={i} positions={r.pts} pathOptions={RUN_STYLE[r.source]} />)}
         {rf.map((d) => (
           <CircleMarker key={d.id} center={[d.lat, d.lng]} radius={7} pathOptions={{ color: d.dbm > -52 ? '#F43F5E' : '#F59E0B', fillOpacity: 0.5 }}>
-            <Tooltip>{d.id} · {d.freqMHz} MHz · {d.dbm} dBm · RF (simulated)</Tooltip></CircleMarker>))}
-        {cam.map((c) => <Marker key={c.id} position={[c.lat, c.lng]} icon={camIcon}><Tooltip>{c.id} · AI camera: {c.label} {Math.round(c.confidence * 100)}% (simulated)</Tooltip></Marker>)}
+            <Tooltip>{d.id} · {d.freqMHz} MHz · {d.dbm} dBm · RF {backendMissionId ? '(backend)' : '(simulated)'}</Tooltip></CircleMarker>))}
+        {cam.map((c) => <Marker key={c.id} position={[c.lat, c.lng]} icon={camIcon}><Tooltip>{c.id} · AI camera: {c.label} {Math.round(c.confidence * 100)}% {backendMissionId ? '(backend)' : '(simulated)'}</Tooltip></Marker>)}
         {lastLive ? <Marker position={[lastLive.lat, lastLive.lng]} icon={icon} zIndexOffset={1000}>
-          <Tooltip permanent direction="right">{stale ? `OFFLINE · last known ${fmtUtc(lastLive.t)}` : 'ASI-01 (simulated)'}</Tooltip></Marker> : null}
+          <Tooltip permanent direction="right">{backendMissionId ? `${assignedAircraft ?? 'Aircraft'} · ${fmtUtc(lastLive.t)}` : stale ? `OFFLINE · last known ${fmtUtc(lastLive.t)}` : 'ASI-01 (simulated)'}</Tooltip></Marker> : null}
       </MapContainer>
-      <div className="map-badge">SIMULATED AIRCRAFT · NOT FOR NAVIGATION</div>
+      <div className="map-badge">{backendMissionId ? 'BACKEND TELEMETRY · NOT FOR NAVIGATION' : 'SIMULATED AIRCRAFT · NOT FOR NAVIGATION'}</div>
       <div className="legend"><span className="l-live">Live</span><span className="l-rec">Recovered offline</span><span className="l-plan">Planned</span></div>
     </div>
   );

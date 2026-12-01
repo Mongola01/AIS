@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Grid3x3, MapPin, MousePointer2, Pentagon, Redo2, Spline, Trash2, Undo2, X } from 'lucide-react';
 import { MissionMap } from './MissionMap';
 import { NumField } from '../../components/forms/NumField';
@@ -71,6 +71,7 @@ export default function MissionPlanning() {
   useDraftPersistence();
   const s = useMissionStore();
   const role = useAuthStore((a) => a.user?.role);
+  const [aircraftId, setAircraftId] = useState('');
   const canEdit = hasPermission(role, 'mission:create');
   const canApprove = hasPermission(role, 'mission:approve');
   const est = estimateMission(s.waypoints);
@@ -94,7 +95,7 @@ export default function MissionPlanning() {
       </div>
       <aside className="plan-panel" aria-label="Mission configuration">
         <ol className="steps">
-          {['Draw operational area', 'Generate & edit route', 'Pre-flight review', 'Submit (simulated)'].map((t, i) => (
+          {['Draw operational area', 'Generate & edit route', 'Pre-flight review', 'Submit mission'].map((t, i) => (
             <li key={t} className={i + 1 === step ? 'on' : i + 1 < step ? 'done' : ''}><span>{i + 1 < step ? <Check size={11} /> : i + 1}</span>{t}</li>))}
         </ol>
         <section className="panel"><h3>Mission summary</h3>
@@ -126,10 +127,21 @@ export default function MissionPlanning() {
             <li key={c.id} className={c.status}><strong>{c.status.toUpperCase()}</strong> {c.label}<small>{c.detail}</small>
               {c.waypointIds.length ? <small className="muted">Affected: {c.waypointIds.map((id) => wpLabel(s.waypoints, id)).join(', ')}</small> : null}</li>))}</ul>
             : <p className="muted small">Not yet run.</p>}
-          <p className="muted small">Advisory browser-side checks only. This is not official flight authorization or server-side validation.</p>
+          <p className="muted small">Backend validation uses the provisioned authoritative geofence dataset. Browser checks are advisory only.</p>
           {canEdit ? <button className="btn" onClick={s.runValidation} disabled={s.status === 'validating'}>Run safety validation</button> : null}
-          {canApprove ? <button className="btn primary" disabled={s.status !== 'ready' || failed} onClick={s.submit}>
-            {s.status === 'submitted' ? 'Submitted (simulation)' : failed ? 'Submission disabled · safety failed' : 'Submit simulated mission'}</button> : null}
+          {canApprove ? <button className="btn primary" disabled={s.status !== 'ready' || failed || s.backendBusy} onClick={s.submit}>
+            {s.status === 'submitted' ? 'Mission submitted' : failed ? 'Submission disabled · safety failed' : s.backendBusy ? 'Submitting…' : 'Submit mission'}</button> : null}
+          {s.status === 'submitted' && s.backendMissionId && canApprove ? <div className="field">
+            <label htmlFor="aircraft-id">Assign to provisioned aircraft</label>
+            <div className="row wrap">
+              <input id="aircraft-id" value={aircraftId} onChange={(e) => setAircraftId(e.target.value)} placeholder="Aircraft ID" disabled={s.backendBusy} />
+              <button className="btn" disabled={s.backendBusy || !aircraftId.trim()} onClick={() => { void s.assignAircraft(aircraftId); }}>
+                {s.backendBusy ? 'Assigning…' : 'Assign aircraft'}
+              </button>
+            </div>
+            {s.assignedAircraft ? <small className="muted">Assigned aircraft: {s.assignedAircraft}</small> : null}
+          </div> : null}
+          {s.backendMissionId ? <p className="muted small">Backend mission ID: {s.backendMissionId}</p> : null}
           {canEdit ? <button className="link" onClick={() => { void resetDemoData().then(() => { s.clearMission(); useMissionStore.setState({ notice: { kind: 'success', text: 'Demo data reset.', n: Date.now() } }); }); }}>Reset demo data</button> : null}
         </section>
       </aside>

@@ -1,8 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Shell } from '../components/layout/Shell';
 import { AuthFlow } from '../features/authentication/AuthFlow';
 import { useAuthStore } from '../store/authStore';
+import { useLiveStore } from '../store/liveStore';
+import { useMissionStore } from '../store/missionStore';
 
 const Overview = lazy(() => import('../features/dashboard/Overview'));
 const LiveOperations = lazy(() => import('../features/live-operations/LiveOperations'));
@@ -14,6 +16,13 @@ import { Geofences, Health, Settings } from '../features/operations/OperationalP
 
 export default function App() {
   const stage = useAuthStore((s) => s.stage);
+  const accessToken = useAuthStore((s) => s.accessToken);
+  useEffect(() => {
+    if (!accessToken) {
+      useMissionStore.getState().clearSession();
+      useLiveStore.getState().clearSession();
+    }
+  }, [accessToken]);
   if (stage !== 'authenticated') return <AuthFlow />;
   return (
     <BrowserRouter>
