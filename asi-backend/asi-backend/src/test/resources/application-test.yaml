@@ -1,0 +1,23 @@
+spring:
+  flyway:
+    enabled: true
+  datasource:
+    url: jdbc:h2:mem:asi_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+asi:
+  auth:
+    issuer: asi-test
+    audience: asi-test-client
+    jwt-secret-base64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    mfa-encryption-key-base64: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    operators:
+      - username: test-commander
+        password: test-password-long-enough
+        role: mission_commander
+        totp-secret: GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ

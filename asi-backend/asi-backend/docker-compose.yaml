@@ -1,0 +1,54 @@
+services:
+  db:
+    image: postgres:18.7-bookworm
+    environment:
+      POSTGRES_DB: asi
+      POSTGRES_USER: asi_app
+      POSTGRES_PASSWORD: ${ASI_DB_PASSWORD:?Set ASI_DB_PASSWORD in .env}
+    volumes:
+      - asi-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U asi_app -d asi"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build: .
+    environment:
+      ASI_DB_URL: jdbc:postgresql://db:5432/asi
+      ASI_DB_USERNAME: asi_app
+      ASI_DB_PASSWORD: ${ASI_DB_PASSWORD:?Set ASI_DB_PASSWORD in .env}
+      ASI_JWT_SECRET_BASE64: ${ASI_JWT_SECRET_BASE64:?Set ASI_JWT_SECRET_BASE64 in .env}
+      ASI_MFA_ENCRYPTION_KEY_BASE64: ${ASI_MFA_ENCRYPTION_KEY_BASE64:?Set ASI_MFA_ENCRYPTION_KEY_BASE64 in .env}
+      ASI_MISSION_ED25519_PRIVATE_KEY_BASE64: ${ASI_MISSION_ED25519_PRIVATE_KEY_BASE64:-}
+      ASI_MISSION_HMAC_KEY_BASE64: ${ASI_MISSION_HMAC_KEY_BASE64:-}
+      ASI_MISSION_SIGNING_KEY_ID: ${ASI_MISSION_SIGNING_KEY_ID:-}
+      ASI_REPORT_HMAC_KEY_BASE64: ${ASI_REPORT_HMAC_KEY_BASE64:-}
+      ASI_DEVICE_0_ID: ${ASI_DEVICE_0_ID:-}
+      ASI_DEVICE_0_HMAC_KEY_BASE64: ${ASI_DEVICE_0_HMAC_KEY_BASE64:-}
+      ASI_DEVICE_1_ID: ${ASI_DEVICE_1_ID:-}
+      ASI_DEVICE_1_HMAC_KEY_BASE64: ${ASI_DEVICE_1_HMAC_KEY_BASE64:-}
+      ASI_ALLOWED_ORIGINS: ${ASI_ALLOWED_ORIGINS:-}
+      ASI_TLS_ENABLED: ${ASI_TLS_ENABLED:-false}
+      ASI_TLS_KEY_STORE: ${ASI_TLS_KEY_STORE:-}
+      ASI_TLS_KEY_STORE_PASSWORD: ${ASI_TLS_KEY_STORE_PASSWORD:-}
+      ASI_TLS_KEY_STORE_TYPE: ${ASI_TLS_KEY_STORE_TYPE:-PKCS12}
+      ASI_AUTH_OPERATORS_0_USERNAME: ${ASI_AUTH_OPERATORS_0_USERNAME:?Set a commander username in .env}
+      ASI_AUTH_OPERATORS_0_PASSWORD: ${ASI_AUTH_OPERATORS_0_PASSWORD:?Set a commander password in .env}
+      ASI_AUTH_OPERATORS_0_ROLE: mission_commander
+      ASI_AUTH_OPERATORS_0_TOTP_SECRET: ${ASI_AUTH_OPERATORS_0_TOTP_SECRET:?Set a commander Base32 TOTP seed in .env}
+      ASI_AUTH_OPERATORS_1_USERNAME: ${ASI_AUTH_OPERATORS_1_USERNAME:-}
+      ASI_AUTH_OPERATORS_1_PASSWORD: ${ASI_AUTH_OPERATORS_1_PASSWORD:-}
+      ASI_AUTH_OPERATORS_1_ROLE: spectrum_analyst
+      ASI_AUTH_OPERATORS_1_TOTP_SECRET: ${ASI_AUTH_OPERATORS_1_TOTP_SECRET:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  asi-postgres-data:
