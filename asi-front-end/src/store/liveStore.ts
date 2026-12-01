@@ -22,11 +22,14 @@ interface LiveState {
   events: MissionEvent[]; rf: RFDetection[]; cam: CameraDetection[]; notice: LiveNotice | null;
   backendCommands: QueuedCommand[]; backendCommandBusy: boolean;
   backendDataBusy: boolean; backendDataError: string | null;
+  backendStreamStatus: 'connecting' | 'connected' | 'reconnecting' | 'unavailable';
   dataMode: 'demo' | 'backend';
   scripted: { dropped: boolean; restored: boolean }; hot: Record<string, number>; camFired: number; evId: number; missionLabel: string;
   start: () => void; toggleRun: () => void; setSpeed: (m: number) => void; reset: () => void;
   tick: () => void; command: (c: Command) => void; refreshBackendCommands: () => Promise<void>;
   refreshBackendData: () => Promise<void>;
+  setBackendStreamStatus: (status: LiveState['backendStreamStatus']) => void;
+  ingestBackendEvent: (event: { missionId: string; telemetry?: TelemetryRecord[]; rfDetections?: RFDetection[]; cameraDetections?: CameraDetection[] }) => void;
   setLink: (l: 'connected' | 'lost') => void; dismiss: () => void; clearSession: () => void;
   useBackendMode: () => void; useDemoMode: () => void;
 }
@@ -46,7 +49,7 @@ function buildRoute(): { route: RoutePoint[]; label: string } | { error: string 
 const blank = {
   sim: null, running: false, link: 'connected' as const, records: [] as TelemetryRecord[], buffer: [] as TelemetryRecord[], queue: [] as TelemetryRecord[],
   seq: 1, duplicates: 0, recoveredCount: 0, events: [] as MissionEvent[], rf: [] as RFDetection[], cam: [] as CameraDetection[],
-  backendCommands: [] as QueuedCommand[], backendCommandBusy: false, backendDataBusy: false, backendDataError: null,
+  backendCommands: [] as QueuedCommand[], backendCommandBusy: false, backendDataBusy: false, backendDataError: null, backendStreamStatus: 'connecting' as const,
   dataMode: 'demo' as const,
   scripted: { dropped: false, restored: false }, hot: {} as Record<string, number>, camFired: 0, evId: 1, notice: null,
 };
@@ -92,6 +95,17 @@ export const useLiveStore = create<LiveState>((set, get) => {
     setSpeed: (m) => { if ([1, 4, 8, 16].includes(m)) set({ speedMult: m }); },
     reset: () => { if (!guard('mission:execute')) return; set({ ...blank, speedMult: get().speedMult, missionLabel: 'No mission' }); },
     dismiss: () => set({ notice: null }),
+    setBackendStreamStatus: (backendStreamStatus) => set({ backendStreamStatus }),
+    ingestBackendEvent: (event) => {
+      if (event.missionId !== useMissionStore.getState().backendMissionId || get().dataMode !== 'backend') return;
+      const current = get();
+      const records = mergeRecords(current.records, (event.telemetry ?? []).map((r) => ({ ...r, source: r.source ?? 'live' })) as TelemetryRecord[]).merged.slice(-MAX_RECORDS);
+      const mergeById = <T extends { id: string }>(existing: T[], incoming: T[]) => {
+        const ids = new Set(existing.map((item) => item.id));
+        return [...existing, ...incoming.filter((item) => !ids.has(item.id))].slice(-MAX_RECORDS);
+      };
+      set({ records, rf: mergeById(current.rf, event.rfDetections ?? []), cam: mergeById(current.cam, event.cameraDetections ?? []) });
+    },
     setLink: (l) => {
       if (!guard('mission:execute')) return;
       const s = get();

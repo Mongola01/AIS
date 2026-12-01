@@ -7,6 +7,10 @@ import { useAuthStore } from '../../store/authStore';
 import { hasPermission } from '../../services/permissions';
 import { loadDraft, resetDemoData, saveDraft } from '../../services/storage';
 import { estimateMission, hasFailure, wpLabel } from './validation';
+import { haversine, polygonAreaM2 } from '../../utils/geo';
+import { analyzeRouteGeofences } from './geofenceAnalysis';
+import { RouteGeofenceWarnings } from './BackendGeofences';
+import { useOperationsStore } from '../../store/operationsStore';
 
 function useDraftPersistence() {
   useEffect(() => {
@@ -71,10 +75,14 @@ export default function MissionPlanning() {
   useDraftPersistence();
   const s = useMissionStore();
   const role = useAuthStore((a) => a.user?.role);
+  const geofences = useOperationsStore((a) => a.geofences);
+  const geofenceError = useOperationsStore((a) => a.geofenceError);
   const [aircraftId, setAircraftId] = useState('');
   const canEdit = hasPermission(role, 'mission:create');
   const canApprove = hasPermission(role, 'mission:approve');
   const est = estimateMission(s.waypoints);
+  const geofenceAnalysis = analyzeRouteGeofences(s.waypoints, geofences, !!geofenceError);
+  const altitudes = s.waypoints.map((point) => point.altitude).filter(Number.isFinite);
   const failed = s.checks ? hasFailure(s.checks) : false;
   const step = s.polygon.length < 3 ? 1 : s.waypoints.length < 2 ? 2 : s.status === 'ready' || s.status === 'submitted' ? 4 : 3;
   const locked = s.status === 'submitted';
@@ -102,9 +110,11 @@ export default function MissionPlanning() {
           <dl className="stats">
             <div><dt>Waypoints</dt><dd>{s.waypoints.length}</dd></div>
             <div><dt>Route</dt><dd>{(est.distanceM / 1000).toFixed(2)} km</dd></div>
-            <div><dt>Duration</dt><dd>{Math.floor(est.durationS / 60)}m {Math.round(est.durationS % 60)}s</dd></div>
-            <div><dt>Battery est.</dt><dd>{est.batteryPct.toFixed(0)}%</dd></div>
-            <div><dt>RTL reserve</dt><dd>{Math.max(0, est.reservePct).toFixed(0)}%</dd></div>
+            <div><dt>Est. duration</dt><dd>{est.durationS == null ? 'Unavailable' : `~${Math.floor(est.durationS / 60)}m ${Math.round(est.durationS % 60)}s`}</dd></div>
+            <div><dt>Altitude range</dt><dd>{altitudes.length ? `${Math.min(...altitudes)}–${Math.max(...altitudes)} m AGL` : 'Unavailable'}</dd></div>
+            <div><dt>Survey footprint</dt><dd>{s.polygon.length >= 3 ? `${(polygonAreaM2(s.polygon) / 1_000_000).toFixed(3)} km²` : 'Unavailable'}</dd></div>
+            <div><dt>Battery est. · demo model</dt><dd>{est.batteryPct == null ? 'Unavailable' : `${est.batteryPct.toFixed(0)}%`}</dd></div>
+            <div><dt>RTL reserve · demo model</dt><dd>{est.reservePct == null ? 'Unavailable' : `${Math.max(0, est.reservePct).toFixed(0)}%`}</dd></div>
             <div><dt>Status</dt><dd className="cap">{s.status}</dd></div>
           </dl></section>
         <section className="panel"><h3>Survey parameters</h3>
@@ -121,6 +131,14 @@ export default function MissionPlanning() {
             <button className="btn small" disabled={locked || s.polygon.length < 3} onClick={s.generateGrid}>Generate survey grid</button>
             <button className="btn small danger" onClick={s.clearMission}>Clear</button></div> : null}
         </section>
+        <RouteGeofenceWarnings analysis={geofenceAnalysis} />
+        {s.waypoints.length > 0 ? <details className="panel route-legs"><summary>Waypoint sequence and leg distances</summary>
+          <ol>{s.waypoints.map((waypoint, index) => <li key={waypoint.id}>
+            <strong>WP{index + 1}</strong> · {waypoint.lat.toFixed(5)}, {waypoint.lng.toFixed(5)} · {waypoint.altitude} m AGL · {waypoint.speed} m/s
+            {index > 0 ? <span> · leg {(haversine(s.waypoints[index - 1], waypoint) / 1000).toFixed(3)} km</span> : <span> · launch point</span>}
+          </li>)}</ol>
+          <small className="muted">Distance and time are route estimates; actual aircraft performance is not provided.</small>
+        </details> : null}
         <section className="panel"><h3>Waypoint</h3><WaypointPanel canEdit={canEdit && !locked} /></section>
         <section className="panel"><h3>Pre-flight validation</h3>
           {s.checks ? <ul className="checks">{s.checks.map((c) => (

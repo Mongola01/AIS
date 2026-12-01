@@ -51,7 +51,7 @@ export function Geofences() {
     {!loading && !error && zones.length === 0 ? <p className="muted">No active backend geofences are available.</p> : null}
     {visible ? zones.map((zone) => <div className="zone-row" key={zone.id}>
       <span className={`pill ${zone.type === 'restricted' ? 'aborted' : 'completed'}`}>{zone.type}</span>
-      <strong>{zone.name}</strong><span>Max {zone.maxAltM} m</span>
+      <strong>{zone.name}</strong><span>{zone.authoritative ? 'Authoritative' : 'Non-authoritative'} · {zone.sourceAuthority} {zone.sourceVersion} · Max {zone.maxAltM} m</span>
       {canManage ? <button className="btn small danger" onClick={() => { void removeZone(zone.id); }}>Deactivate</button> : null}
     </div>) : null}
     <div className="row">

@@ -5,6 +5,7 @@ import { AuthFlow } from '../features/authentication/AuthFlow';
 import { useAuthStore } from '../store/authStore';
 import { useLiveStore } from '../store/liveStore';
 import { useMissionStore } from '../store/missionStore';
+import { useOperationsStore } from '../store/operationsStore';
 
 const Overview = lazy(() => import('../features/dashboard/Overview'));
 const LiveOperations = lazy(() => import('../features/live-operations/LiveOperations'));
@@ -21,6 +22,7 @@ export default function App() {
     if (!accessToken) {
       useMissionStore.getState().clearSession();
       useLiveStore.getState().clearSession();
+      useOperationsStore.getState().clear();
     }
   }, [accessToken]);
   if (stage !== 'authenticated') return <AuthFlow />;

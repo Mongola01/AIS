@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import L from 'leaflet';
 import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import { DEMO_CENTER } from '../../data/mock';
@@ -7,6 +7,10 @@ import { useLiveStore } from '../../store/liveStore';
 import { useMissionStore } from '../../store/missionStore';
 import { toRuns } from './offlineSync';
 import { fmtUtc } from '../../utils/format';
+import { MAP_PROVIDERS, DEFAULT_MAP_PROVIDER } from '../../services/mapProviders';
+import { BackendGeofences } from '../mission-planning/BackendGeofences';
+import { LayersControl } from 'react-leaflet';
+import { MapUtilities } from '../mission-planning/MapUtilities';
 
 const acIcon = (h: number, stale: boolean) => L.divIcon({ className: '', iconSize: [24, 24], iconAnchor: [12, 12],
   html: `<span class="ac${stale ? ' stale' : ''}" style="transform:rotate(${Math.round(h)}deg)">▲</span>` });
@@ -20,6 +24,7 @@ function Fit({ pts }: { pts: [number, number][] }) {
 const RUN_STYLE = { live: { color: '#22D3EE', weight: 4 }, recovered: { color: '#F59E0B', weight: 4, dashArray: '6 6' }, historical: { color: '#94A3B8', weight: 3 } };
 
 export function LiveMap() {
+  const [tileErr, setTileErr] = useState(false);
   const { sim, records, rf, cam, link } = useLiveStore();
   const planned = useMissionStore((s) => s.waypoints);
   const backendMissionId = useMissionStore((s) => s.backendMissionId);
@@ -32,8 +37,13 @@ export function LiveMap() {
   return (
     <div className="mapwrap">
       <MapContainer center={[DEMO_CENTER.lat, DEMO_CENTER.lng]} zoom={15} scrollWheelZoom>
-        <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        {!backendMissionId ? <DemoOverlays /> : null}
+        <LayersControl position="topright">
+          {MAP_PROVIDERS.map((provider) => <LayersControl.BaseLayer key={provider.id} checked={provider.id === DEFAULT_MAP_PROVIDER} name={provider.name}>
+            <TileLayer attribution={provider.attribution} url={provider.url} maxZoom={provider.maxZoom} eventHandlers={{ tileerror: () => setTileErr(true), tileload: () => setTileErr(false) }} />
+          </LayersControl.BaseLayer>)}
+        </LayersControl>
+        <MapUtilities />
+        {backendMissionId ? <BackendGeofences /> : <DemoOverlays />}
         <Fit pts={plannedPts} />
         {plannedPts.length > 1 ? <Polyline positions={plannedPts} pathOptions={{ color: '#94A3B8', weight: 2, dashArray: '2 6' }} /> : null}
         {runs.map((r, i) => <Polyline key={i} positions={r.pts} pathOptions={RUN_STYLE[r.source]} />)}
@@ -45,6 +55,7 @@ export function LiveMap() {
           <Tooltip permanent direction="right">{backendMissionId ? `${assignedAircraft ?? 'Aircraft'} · ${fmtUtc(lastLive.t)}` : stale ? `OFFLINE · last known ${fmtUtc(lastLive.t)}` : 'ASI-01 (simulated)'}</Tooltip></Marker> : null}
       </MapContainer>
       <div className="map-badge">{backendMissionId ? 'BACKEND TELEMETRY · NOT FOR NAVIGATION' : 'SIMULATED AIRCRAFT · NOT FOR NAVIGATION'}</div>
+      {tileErr ? <div className="map-warn" role="status">Some map tiles failed to load. Tracking data remains available.</div> : null}
       <div className="legend"><span className="l-live">Live</span><span className="l-rec">Recovered offline</span><span className="l-plan">Planned</span></div>
     </div>
   );

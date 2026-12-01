@@ -7,15 +7,16 @@ export const ENDURANCE_MIN = 22; // demo endurance model, not a real aircraft sp
 export const RF_MIN_MHZ = 100;
 export const RF_MAX_MHZ = 6000;
 
-export interface MissionEstimate { distanceM: number; durationS: number; batteryPct: number; reservePct: number }
+export interface MissionEstimate { distanceM: number; durationS: number | null; batteryPct: number | null; reservePct: number | null }
 
 export function estimateMission(wps: Waypoint[]): MissionEstimate {
   const route = wps.map((w) => ({ lat: w.lat, lng: w.lng }));
   const distanceM = pathLength(route);
-  let durationS = wps.reduce((s, w) => s + w.loiter, 0);
-  for (let i = 1; i < wps.length; i++) {
-    durationS += pathLength([route[i - 1], route[i]]) / Math.max(1, wps[i - 1].speed);
+  if (wps.length < 2 || wps.some((w) => !Number.isFinite(w.speed) || w.speed <= 0 || !Number.isFinite(w.loiter) || w.loiter < 0)) {
+    return { distanceM, durationS: null, batteryPct: null, reservePct: null };
   }
+  let durationS = wps.reduce((s, w) => s + w.loiter, 0);
+  for (let i = 1; i < wps.length; i++) durationS += pathLength([route[i - 1], route[i]]) / wps[i - 1].speed;
   const batteryPct = (durationS / 60 / ENDURANCE_MIN) * 100;
   return { distanceM, durationS, batteryPct, reservePct: 100 - batteryPct };
 }
@@ -67,6 +68,11 @@ export function validateMission(inp: ValidationInput): ValidationCheck[] {
 
   if (wps.length >= 2) {
     const e = estimateMission(wps);
+    if (e.durationS === null || e.batteryPct === null || e.reservePct === null) {
+      add('endurance', 'Flight duration estimate', 'warning', 'Unavailable: a valid positive planned speed and loiter value is required for every waypoint.');
+      add('rtl', 'Aircraft endurance reserve', 'warning', 'Unavailable: the backend does not provide a verified aircraft endurance profile.');
+      return checks;
+    }
     add('endurance', 'Battery endurance', e.batteryPct > 100 ? 'failed' : e.batteryPct > 75 ? 'warning' : 'passed',
       `${e.batteryPct.toFixed(0)}% estimated consumption (demo model).`);
     add('rtl', 'Return-to-launch reserve', e.reservePct < RTL_RESERVE_PCT ? 'failed' : e.reservePct < RTL_RESERVE_PCT + 5 ? 'warning' : 'passed',

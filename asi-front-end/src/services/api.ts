@@ -63,10 +63,28 @@ export interface MissionDraftPayload {
 export interface MissionResponse {
   id: string;
   status: string;
+  assignedAircraft?: string;
   polygon: MissionDraftPayload['polygon'];
   waypoints: MissionDraftPayload['waypoints'];
   params: MissionDraftPayload['params'];
   validation?: { valid?: boolean; checks?: ValidationResponse[] };
+}
+
+export interface AircraftResponse {
+  id: string;
+  missionId: string | null;
+  missionStatus: string | null;
+  lastTelemetryAt: string | null;
+  sequence?: number;
+  latitude?: number;
+  longitude?: number;
+  altitudeM?: number;
+  headingDeg?: number;
+  speedMps?: number;
+  batteryPct?: number;
+  voltageV?: number;
+  computeTempC?: number;
+  lteDbm?: number | null;
 }
 
 export interface ValidationResponse {
@@ -86,6 +104,10 @@ export interface GeofenceResponse {
   center?: { lat: number; lng: number };
   radiusM?: number;
   maxAltM: number;
+  authoritative: boolean;
+  active: boolean;
+  sourceAuthority: string;
+  sourceVersion: string;
 }
 
 export interface QueuedCommand {
@@ -97,9 +119,25 @@ export interface QueuedCommand {
   expiresAt?: string;
 }
 
+export interface StreamTicketResponse { ticket: string; expiresIn: number }
+export interface PlaceSearchResult { id: string; label: string; lat: number; lng: number; attribution: string }
+
 export const api = {
   login: (username: string, password: string, code: string) =>
     request<LoginResponse>('/auth/login', { method: 'POST', body: JSON.stringify({ username, password, code }) }),
+  listMissions: (token: string) => request<MissionResponse[]>('/missions', {}, token),
+  listAircraft: (token: string) => request<AircraftResponse[]>('/aircraft', {}, token),
+  streamTicket: (missionId: string, token: string) =>
+    request<{ ticket: string; expiresIn: number }>('/stream/ticket', { method: 'POST', body: JSON.stringify({ missionId }) }, token),
+  streamSocketUrl: (missionId: string, ticket: string) => {
+    const base = new URL(API_BASE, window.location.origin);
+    base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
+    base.pathname = `${base.pathname.replace(/\/$/, '')}/stream`;
+    base.search = new URLSearchParams({ missionId, ticket }).toString();
+    return base.toString();
+  },
+  searchPlaces: (query: string, token: string) =>
+    request<PlaceSearchResult[]>(`/places/search?q=${encodeURIComponent(query)}`, {}, token),
   createMission: (payload: MissionDraftPayload, token: string) =>
     request<MissionResponse>('/missions', { method: 'POST', body: JSON.stringify(payload) }, token),
   updateMission: (id: string, payload: MissionDraftPayload, token: string) =>

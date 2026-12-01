@@ -66,15 +66,15 @@ public class MissionController {
 	@GetMapping
 	@Operation(summary = "List operator missions")
 	public List<Map<String, Object>> list(@AuthenticationPrincipal Jwt jwt) {
-		return jdbc.query("SELECT id, status, payload_json, validation_json FROM missions WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 100",
-			(rs, row) -> responseFromRow(rs.getObject("id", UUID.class), rs.getString("status"), rs.getString("payload_json"), rs.getString("validation_json")), operatorId(jwt));
+		return jdbc.query("SELECT m.id,m.status,m.payload_json,m.validation_json,a.aircraft_id FROM missions m LEFT JOIN mission_assignments a ON a.mission_id=m.id WHERE m.owner_id=? ORDER BY m.updated_at DESC LIMIT 100",
+			(rs, row) -> responseFromRow(rs.getObject("id", UUID.class), rs.getString("status"), rs.getString("payload_json"), rs.getString("validation_json"), rs.getString("aircraft_id")), operatorId(jwt));
 	}
 
 	@GetMapping("/{id}")
 	@Operation(summary = "Get a mission")
 	public Map<String, Object> get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-		return jdbc.query("SELECT id, status, payload_json, validation_json FROM missions WHERE id = ? AND owner_id = ?",
-			(rs, row) -> responseFromRow(rs.getObject("id", UUID.class), rs.getString("status"), rs.getString("payload_json"), rs.getString("validation_json")),
+		return jdbc.query("SELECT m.id,m.status,m.payload_json,m.validation_json,a.aircraft_id FROM missions m LEFT JOIN mission_assignments a ON a.mission_id=m.id WHERE m.id=? AND m.owner_id=?",
+			(rs, row) -> responseFromRow(rs.getObject("id", UUID.class), rs.getString("status"), rs.getString("payload_json"), rs.getString("validation_json"), rs.getString("aircraft_id")),
 			id, operatorId(jwt)).stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
@@ -337,10 +337,12 @@ public class MissionController {
 
 	private record Fence(String type, String shape, Map<String, Object> geometry, double maxAltitude) { }
 
-	private Map<String, Object> responseFromRow(UUID id, String status, String payload, String validation) {
+	private Map<String, Object> responseFromRow(UUID id, String status, String payload, String validation, String aircraftId) {
 		try {
 			MissionDraftRequest draft = objectMapper.readValue(payload, MissionDraftRequest.class);
-			return missionResponse(id, status, draft, objectMapper.readValue(validation, new TypeReference<Map<String, Object>>() { }));
+			Map<String, Object> response = new java.util.LinkedHashMap<>(missionResponse(id, status, draft, objectMapper.readValue(validation, new TypeReference<Map<String, Object>>() { })));
+			if (aircraftId != null) response.put("assignedAircraft", aircraftId);
+			return Map.copyOf(response);
 		} catch (JsonProcessingException ex) { throw new IllegalStateException("Stored mission payload is invalid.", ex); }
 	}
 

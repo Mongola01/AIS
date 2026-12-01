@@ -49,6 +49,10 @@ asi:
         hmac-key-base64: ${ASI_DEVICE_1_HMAC_KEY_BASE64:}
   web:
     allowed-origins: ${ASI_ALLOWED_ORIGINS:}
+  geocoding:
+    enabled: ${ASI_GEOCODING_ENABLED:false}
+    url: ${ASI_GEOCODING_URL:https://nominatim.openstreetmap.org}
+    user-agent: ${ASI_GEOCODING_USER_AGENT:}
   report:
     hmac-key-base64: ${ASI_REPORT_HMAC_KEY_BASE64:}
 

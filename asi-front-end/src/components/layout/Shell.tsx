@@ -21,7 +21,7 @@ export function Shell() {
     <div className="shell">
       <Sidebar />
       <div className="main">
-        <header className="topbar">
+        {pathname !== '/live' ? <header className="topbar">
           <div><h1>{title}</h1><span className="top-context">M-024 / Lilongwe spectrum survey · Malawi · Area 43</span></div>
           <div className="status-row" aria-label="System status (simulated)">
             <span className="chip chip-demo">DEMO / SIMULATED</span>
@@ -31,7 +31,7 @@ export function Shell() {
             <span className="chip" aria-label="Notifications: none"><Bell size={15} aria-hidden /> No new alerts</span>
             {user ? <span className="chip">{ROLE_LABEL[user.role]}</span> : null}
           </div>
-        </header>
+        </header> : null}
         {!online ? <div className="banner warn" role="status"><WifiOff size={14} aria-hidden /> You are offline. Local drafts remain available; map tiles may not load.</div> : null}
         <main className="content"><Outlet /></main>
       </div>

@@ -3,6 +3,11 @@ import L from 'leaflet';
 import { Circle, CircleMarker, LayersControl, MapContainer, Marker, Polygon, Polyline, TileLayer, Tooltip, useMapEvents } from 'react-leaflet';
 import { DEMO_CENTER, DEMO_GEOFENCES, DEMO_HOTSPOTS } from '../../data/mock';
 import { useMissionStore } from '../../store/missionStore';
+import { MAP_PROVIDERS, DEFAULT_MAP_PROVIDER } from '../../services/mapProviders';
+import { BackendGeofences } from './BackendGeofences';
+import { MapUtilities } from './MapUtilities';
+import { analyzeRouteGeofences } from './geofenceAnalysis';
+import { useOperationsStore } from '../../store/operationsStore';
 
 const icon = (n: number, cls: string) => L.divIcon({ className: '', html: `<span class="wp ${cls}">${n}</span>`, iconSize: [22, 22], iconAnchor: [11, 11] });
 
@@ -40,26 +45,34 @@ export const DemoOverlays = StaticOverlays;
 
 export function MissionMap() {
   const { polygon, draft, waypoints, selectedId, checks, tool } = useMissionStore();
+  const geofences = useOperationsStore((s) => s.geofences);
+  const geofenceError = useOperationsStore((s) => s.geofenceError);
   const [tileErr, setTileErr] = useState(false);
   const failed = useMemo(() => new Set((checks ?? []).filter((c) => c.status === 'failed').flatMap((c) => c.waypointIds)), [checks]);
   const route = waypoints.map((w) => [w.lat, w.lng] as [number, number]);
+  const routeAnalysis = analyzeRouteGeofences(waypoints, geofences, !!geofenceError);
   const tileHandlers = { tileerror: () => setTileErr(true), tileload: () => setTileErr(false) };
   return (
     <div className={`mapwrap tool-${tool}`}>
       <MapContainer center={[DEMO_CENTER.lat, DEMO_CENTER.lng]} zoom={15} scrollWheelZoom doubleClickZoom={tool === 'select'}>
         <LayersControl position="topright">
-          <LayersControl.BaseLayer checked name="OpenStreetMap">
-            <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" eventHandlers={tileHandlers} /></LayersControl.BaseLayer>
-          <LayersControl.BaseLayer name="Satellite (Esri)">
-            <TileLayer attribution="Tiles &copy; Esri" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" eventHandlers={tileHandlers} /></LayersControl.BaseLayer>
+          {MAP_PROVIDERS.map((provider) => <LayersControl.BaseLayer key={provider.id} checked={provider.id === DEFAULT_MAP_PROVIDER} name={provider.name}>
+            <TileLayer attribution={provider.attribution} url={provider.url} maxZoom={provider.maxZoom} eventHandlers={tileHandlers} />
+          </LayersControl.BaseLayer>)}
         </LayersControl>
         <Clicks />
+        <MapUtilities />
+        <BackendGeofences />
         <StaticOverlays />
         {polygon.length >= 3 ? <Polygon positions={polygon} pathOptions={{ color: '#22D3EE', weight: 2, fillOpacity: 0.08 }}><Tooltip sticky>Survey polygon · {polygon.length} vertices</Tooltip></Polygon> : null}
         {draft.length ? <Polyline positions={draft} pathOptions={{ color: '#22D3EE', dashArray: '4 4' }} /> : null}
         {draft.map((p, i) => <CircleMarker key={i} center={p} radius={4} pathOptions={{ color: '#22D3EE' }} />)}
-        {waypoints.slice(1).map((w, i) => (
-          <Polyline key={w.id} positions={[route[i], route[i + 1]]} pathOptions={{ color: failed.has(w.id) || failed.has(waypoints[i].id) ? '#F43F5E' : '#22D3EE', weight: 3 }} />))}
+        {waypoints.slice(1).map((w, i) => {
+          const findings = routeAnalysis.findings.filter((finding) => finding.segment === i + 1);
+          const color = failed.has(w.id) || failed.has(waypoints[i].id) || findings.some((finding) => finding.type !== 'authorized-boundary')
+            ? '#F43F5E' : findings.length ? '#F59E0B' : '#22D3EE';
+          return <Polyline key={w.id} positions={[route[i], route[i + 1]]} pathOptions={{ color, weight: 3 }} />;
+        })}
         {waypoints.map((w, i) => (
           <Marker key={w.id} position={[w.lat, w.lng]} draggable={tool === 'select'}
             icon={icon(i + 1, `${w.id === selectedId ? 'sel' : ''} ${failed.has(w.id) ? 'bad' : ''}`)}

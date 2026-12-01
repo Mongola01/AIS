@@ -40,14 +40,19 @@ public class GeofenceController {
 	@GetMapping
 	@Operation(summary = "List active geofences")
 	public List<Map<String, Object>> list() {
-		return jdbc.query("SELECT id, name, fence_type, shape, geometry_json, max_altitude_m FROM geofences WHERE active = TRUE ORDER BY id LIMIT 500",
+		return jdbc.query("SELECT id, name, fence_type, shape, geometry_json, max_altitude_m, authoritative, source_authority, source_version FROM geofences WHERE active = TRUE ORDER BY id LIMIT 500",
 			(rs, row) -> {
 				try {
 					Map<String, Object> geometry = mapper.readValue(rs.getString("geometry_json"), mapper.getTypeFactory().constructMapType(Map.class, String.class, Object.class));
 					Map<String, Object> result = new java.util.HashMap<>(geometry);
 					result.put("id", rs.getString("id")); result.put("name", rs.getString("name"));
 					result.put("type", rs.getString("fence_type")); result.put("shape", rs.getString("shape"));
-					result.put("maxAltM", rs.getDouble("max_altitude_m")); return Map.copyOf(result);
+					result.put("maxAltM", rs.getDouble("max_altitude_m"));
+					result.put("authoritative", rs.getBoolean("authoritative"));
+					result.put("active", true);
+					result.put("sourceAuthority", rs.getString("source_authority"));
+					result.put("sourceVersion", rs.getString("source_version"));
+					return Map.copyOf(result);
 				} catch (JsonProcessingException ex) { throw new IllegalStateException("Stored geofence data is invalid.", ex); }
 			});
 	}

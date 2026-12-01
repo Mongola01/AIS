@@ -39,7 +39,7 @@ export interface RFDetection {
   classification: string; status: 'new' | 'reviewed';
 }
 export interface CameraDetection {
-  id: string; label: 'Human' | 'Antenna' | 'Obstacle' | 'Structure' | 'Radio equipment';
+  id: string; label: string;
   confidence: number; lat: number; lng: number; t: number; mission: string;
 }
 export interface MissionEvent { id: number; t: number; level: 'info' | 'ok' | 'warn' | 'crit'; text: string }

@@ -42,6 +42,16 @@ export function pathLength(pts: LatLng[]): number {
   for (let i = 1; i < pts.length; i++) d += haversine(pts[i - 1], pts[i]);
   return d;
 }
+/** Spherical polygon area approximation; suitable for planning context, not authoritative survey coverage. */
+export function polygonAreaM2(points: LatLng[]): number {
+  if (points.length < 3 || points.some((point) => !isValidLatLng(point))) return 0;
+  let sum = 0;
+  for (let i = 0; i < points.length; i++) {
+    const current = points[i], next = points[(i + 1) % points.length];
+    sum += rad(next.lng - current.lng) * (2 + Math.sin(rad(current.lat)) + Math.sin(rad(next.lat)));
+  }
+  return Math.abs(sum * R * R / 2);
+}
 export function samplePath(a: LatLng, b: LatLng, stepM: number): LatLng[] {
   const len = haversine(a, b);
   const n = Math.max(1, Math.ceil(len / stepM));
