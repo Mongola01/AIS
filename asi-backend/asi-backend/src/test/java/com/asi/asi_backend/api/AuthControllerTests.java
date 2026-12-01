@@ -16,6 +16,7 @@ import com.asi.asi_backend.config.SecurityConfiguration;
 import com.asi.asi_backend.identity.AuthController;
 import com.asi.asi_backend.identity.AuthenticationService;
 import com.asi.asi_backend.dronesync.DeviceRegistry;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 @WebMvcTest(controllers = AuthController.class)
 @Import({SecurityConfiguration.class, JwtConfiguration.class, DeviceRegistry.class})
@@ -23,6 +24,7 @@ import com.asi.asi_backend.dronesync.DeviceRegistry;
 class AuthControllerTests {
 	@Autowired private MockMvc mockMvc;
 	@MockitoBean private AuthenticationService authenticationService;
+	@MockitoBean private JdbcTemplate jdbc;
 
 	@Test
 	void loginRejectsUnknownJsonFields() throws Exception {

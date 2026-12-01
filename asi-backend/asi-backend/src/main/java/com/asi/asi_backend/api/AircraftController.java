@@ -43,8 +43,9 @@ public class AircraftController {
 		for (String aircraftId : ownedAircraft) {
 			if (!devices.activeKeys().containsKey(aircraftId)) continue;
 			List<Map<String, Object>> missions = jdbc.query("""
-				SELECT m.id AS mission_id,m.status,t.recorded_at,t.sequence_id,t.latitude,t.longitude,t.altitude_m,
-					t.heading_deg,t.speed_mps,t.battery_pct,t.voltage_v,t.compute_temp_c,t.lte_dbm
+				SELECT m.id AS mission_id,m.status,t.recorded_at,t.sequence_id,t.latitude,t.longitude,t.altitude_m,t.altitude_reference,
+					t.heading_deg,t.speed_mps,t.battery_pct,t.voltage_v,t.compute_temp_c,t.lte_dbm,
+				s.link_state,s.heartbeat_at,s.armed,s.flight_mode,s.gps_fix,s.battery_healthy,s.failsafe_flags
 				FROM mission_assignments a
 				JOIN missions m ON m.id=a.mission_id
 				LEFT JOIN LATERAL (
@@ -53,6 +54,7 @@ public class AircraftController {
 					WHERE mission_id=m.id AND aircraft_id=a.aircraft_id
 					ORDER BY recorded_at DESC,sequence_id DESC LIMIT 1
 				) t ON TRUE
+				LEFT JOIN aircraft_status s ON s.aircraft_id=a.aircraft_id
 				WHERE a.aircraft_id=? AND m.owner_id=?
 				ORDER BY t.recorded_at DESC NULLS LAST,a.assigned_at DESC
 				LIMIT 1
@@ -63,16 +65,24 @@ public class AircraftController {
 					aircraft.put("missionStatus", rs.getString("status"));
 					java.sql.Timestamp seen = rs.getTimestamp("recorded_at");
 					aircraft.put("lastTelemetryAt", seen == null ? null : seen.toInstant().toString());
+					java.sql.Timestamp heartbeat = rs.getTimestamp("heartbeat_at");
+					String linkState = rs.getString("link_state");
+					aircraft.put("connectionState", heartbeat == null ? "unknown" : heartbeat.toInstant().isBefore(java.time.Instant.now().minusSeconds(30)) ? "stale" : linkState);
+					aircraft.put("heartbeatAt", heartbeat == null ? null : heartbeat.toInstant().toString());
+					aircraft.put("armed", rs.getObject("armed")); aircraft.put("flightMode", rs.getString("flight_mode"));
+					aircraft.put("gpsFix", rs.getString("gps_fix")); aircraft.put("batteryHealthy", rs.getObject("battery_healthy"));
+					aircraft.put("failsafeFlags", rs.getObject("failsafe_flags"));
 					if (seen != null) {
 						aircraft.put("sequence", rs.getLong("sequence_id"));
 						aircraft.put("latitude", rs.getDouble("latitude"));
 						aircraft.put("longitude", rs.getDouble("longitude"));
 						aircraft.put("altitudeM", rs.getDouble("altitude_m"));
-						aircraft.put("headingDeg", rs.getDouble("heading_deg"));
-						aircraft.put("speedMps", rs.getDouble("speed_mps"));
-						aircraft.put("batteryPct", rs.getDouble("battery_pct"));
-						aircraft.put("voltageV", rs.getDouble("voltage_v"));
-						aircraft.put("computeTempC", rs.getDouble("compute_temp_c"));
+						aircraft.put("altitudeReference", rs.getString("altitude_reference"));
+						aircraft.put("headingDeg", rs.getObject("heading_deg"));
+						aircraft.put("speedMps", rs.getObject("speed_mps"));
+						aircraft.put("batteryPct", rs.getObject("battery_pct"));
+						aircraft.put("voltageV", rs.getObject("voltage_v"));
+						aircraft.put("computeTempC", rs.getObject("compute_temp_c"));
 						aircraft.put("lteDbm", rs.getObject("lte_dbm"));
 					}
 					return aircraft;

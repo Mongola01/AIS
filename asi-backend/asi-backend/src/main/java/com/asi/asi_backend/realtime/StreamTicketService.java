@@ -4,7 +4,6 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -13,10 +12,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class StreamTicketService {
-	private static final int MAX_TICKETS = 10_000;
 	private static final long TTL_SECONDS = 30;
 	private static final SecureRandom RANDOM = new SecureRandom();
-	private final ConcurrentHashMap<String, Ticket> tickets = new ConcurrentHashMap<>();
 	private final JdbcTemplate jdbc;
 
 	public StreamTicketService(JdbcTemplate jdbc) {
@@ -27,21 +24,22 @@ public class StreamTicketService {
 		Integer owned = jdbc.queryForObject("SELECT COUNT(*) FROM missions WHERE id=? AND owner_id=?", Integer.class, missionId, operatorId);
 		if (owned == null || owned == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		Instant now = Instant.now();
-		tickets.entrySet().removeIf(entry -> !entry.getValue().expiresAt().isAfter(now));
-		if (tickets.size() >= MAX_TICKETS) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Stream authentication is temporarily unavailable.");
+		jdbc.update("DELETE FROM stream_tickets WHERE expires_at<=CURRENT_TIMESTAMP");
 		byte[] secret = new byte[32];
 		RANDOM.nextBytes(secret);
 		String value = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
-		tickets.put(value, new Ticket(missionId, now.plusSeconds(TTL_SECONDS)));
+		jdbc.update("INSERT INTO stream_tickets (token_hash,mission_id,expires_at) VALUES (?,?,?)", sha256(value), missionId, now.plusSeconds(TTL_SECONDS));
 		return new IssuedTicket(value, TTL_SECONDS);
 	}
 
 	public boolean consume(String value, UUID missionId) {
 		if (value == null || value.length() > 64) return false;
-		Ticket ticket = tickets.remove(value);
-		return ticket != null && ticket.missionId().equals(missionId) && ticket.expiresAt().isAfter(Instant.now());
+		return jdbc.update("DELETE FROM stream_tickets WHERE token_hash=? AND mission_id=? AND expires_at>CURRENT_TIMESTAMP", sha256(value), missionId) == 1;
+	}
+	private String sha256(String value) {
+		try { return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8))); }
+		catch (java.security.NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
 	}
 
 	public record IssuedTicket(String ticket, long expiresIn) { }
-	private record Ticket(UUID missionId, Instant expiresAt) { }
 }

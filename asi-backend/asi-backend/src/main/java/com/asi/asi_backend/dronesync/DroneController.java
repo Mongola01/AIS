@@ -10,6 +10,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import com.asi.asi_backend.realtime.TelemetrySocketHandler;
 
 @RestController
 @RequestMapping("/api/v1/drone")
@@ -24,7 +26,28 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 public class DroneController {
 	private final JdbcTemplate jdbc;
 	private final DeviceRegistry registry;
-	public DroneController(JdbcTemplate jdbc, DeviceRegistry registry) { this.jdbc = jdbc; this.registry = registry; }
+	private final TelemetrySocketHandler socketHandler;
+	public DroneController(JdbcTemplate jdbc, DeviceRegistry registry, TelemetrySocketHandler socketHandler) { this.jdbc = jdbc; this.registry = registry; this.socketHandler = socketHandler; }
+
+	@PostMapping("/status")
+	@Operation(summary = "Report current aircraft health and connection state")
+	@SecurityRequirement(name = "AircraftId")
+	@SecurityRequirement(name = "AircraftTimestamp")
+	@SecurityRequirement(name = "AircraftSignature")
+	public Map<String, Object> reportStatus(@Valid @RequestBody AircraftStatusRequest request, Authentication authentication) {
+		String id = authentication.getName();
+		if (!List.of("connected", "disconnected", "unknown").contains(request.linkState())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		String flags = new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(request.failsafeFlags() == null ? List.of() : request.failsafeFlags()).toString();
+		jdbc.update("INSERT INTO aircraft_status (aircraft_id,link_state,heartbeat_at,armed,flight_mode,gps_fix,battery_healthy,failsafe_flags,updated_at) VALUES (?,?,CURRENT_TIMESTAMP,?,?,?,?,?::jsonb,CURRENT_TIMESTAMP) ON CONFLICT (aircraft_id) DO UPDATE SET link_state=EXCLUDED.link_state,heartbeat_at=CURRENT_TIMESTAMP,armed=EXCLUDED.armed,flight_mode=EXCLUDED.flight_mode,gps_fix=EXCLUDED.gps_fix,battery_healthy=EXCLUDED.battery_healthy,failsafe_flags=EXCLUDED.failsafe_flags,updated_at=CURRENT_TIMESTAMP",
+			id, request.linkState(), request.armed(), request.flightMode(), request.gpsFix(), request.batteryHealthy(), flags);
+		Map<String, Object> event = new java.util.LinkedHashMap<>();
+		event.put("type", "aircraftStatus"); event.put("aircraftId", id); event.put("linkState", request.linkState());
+		event.put("heartbeatAt", java.time.Instant.now().toString()); event.put("armed", request.armed()); event.put("flightMode", request.flightMode());
+		event.put("gpsFix", request.gpsFix()); event.put("batteryHealthy", request.batteryHealthy()); event.put("failsafeFlags", request.failsafeFlags() == null ? List.of() : request.failsafeFlags());
+		List<UUID> missionIds = jdbc.queryForList("SELECT mission_id FROM mission_assignments WHERE aircraft_id=?", UUID.class, id);
+		for (UUID missionId : missionIds) socketHandler.publish(missionId, event);
+		return Map.of("accepted", true);
+	}
 
 	@PostMapping("/ack")
 	@Operation(summary = "Acknowledge mission and command state", description = "Requires signed device authentication headers.")
@@ -50,6 +73,13 @@ public class DroneController {
 			if (command.isEmpty()) continue;
 			jdbc.update("UPDATE commands SET command_status='acknowledged', acknowledged_at=CURRENT_TIMESTAMP WHERE id=? AND aircraft_id=? AND command_status='delivered'", commandId, aircraftId);
 			if (command.getFirst().get("type").equals("abort")) setMissionStatus((UUID) command.getFirst().get("missionId"), aircraftId, "aborted", "Emergency abort command acknowledged");
+		}
+		for (AircraftAckRequest.RejectedCommand rejected : request.rejectedCommands() == null ? List.<AircraftAckRequest.RejectedCommand>of() : request.rejectedCommands()) {
+			jdbc.update("UPDATE commands SET command_status='rejected',rejection_reason=?,acknowledged_at=CURRENT_TIMESTAMP WHERE id=? AND aircraft_id=? AND command_status='delivered'", rejected.reasonCode(), rejected.commandId(), aircraftId);
+		}
+		for (AircraftAckRequest.MissionLoadFailure failure : request.failedMissions() == null ? List.<AircraftAckRequest.MissionLoadFailure>of() : request.failedMissions()) {
+			jdbc.update("INSERT INTO mission_events (id,mission_id,occurred_at,level,event_text,source) SELECT ?,?,CURRENT_TIMESTAMP,'crit',?,'aircraft' WHERE EXISTS (SELECT 1 FROM mission_assignments WHERE mission_id=? AND aircraft_id=?)",
+				UUID.randomUUID(), failure.missionId(), "Mission load failed: " + failure.reasonCode(), failure.missionId(), aircraftId);
 		}
 		for (UUID missionId : completed) setMissionStatus(missionId, aircraftId, "completed", "Mission completed by aircraft");
 		for (UUID missionId : aborted) setMissionStatus(missionId, aircraftId, "aborted", "Mission aborted by aircraft");

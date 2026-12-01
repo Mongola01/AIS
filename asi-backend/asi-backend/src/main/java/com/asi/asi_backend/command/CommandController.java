@@ -71,8 +71,14 @@ public class CommandController {
 		UUID operator = operatorId(jwt);
 		Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM missions WHERE id=? AND owner_id=?", Integer.class, missionId, operator);
 		if (count == null || count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-		return jdbc.query("SELECT id,command_type,command_status,priority,created_at,expires_at FROM commands WHERE mission_id=? ORDER BY created_at DESC LIMIT 100",
-			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class), "type", rs.getString("command_type"), "status", rs.getString("command_status"), "priority", rs.getInt("priority"), "createdAt", rs.getTimestamp("created_at").toInstant().toString(), "expiresAt", rs.getTimestamp("expires_at").toInstant().toString()), missionId);
+		return jdbc.query("SELECT id,command_type,command_status,rejection_reason,priority,created_at,expires_at FROM commands WHERE mission_id=? ORDER BY created_at DESC LIMIT 100",
+			(rs, row) -> {
+				Map<String, Object> item = new java.util.LinkedHashMap<>();
+				item.put("id", rs.getObject("id", UUID.class)); item.put("type", rs.getString("command_type")); item.put("status", rs.getString("command_status"));
+				item.put("rejectionReason", rs.getString("rejection_reason")); item.put("priority", rs.getInt("priority"));
+				item.put("createdAt", rs.getTimestamp("created_at").toInstant().toString()); item.put("expiresAt", rs.getTimestamp("expires_at").toInstant().toString());
+				return item;
+			}, missionId);
 	}
 
 	private UUID operatorId(Jwt jwt) {

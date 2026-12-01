@@ -17,6 +17,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 
 @Configuration
 @EnableWebSocket
+@org.springframework.scheduling.annotation.EnableScheduling
 public class WebSocketConfiguration implements WebSocketConfigurer {
 	private final TelemetrySocketHandler handler;
 	private final StreamTicketService tickets;

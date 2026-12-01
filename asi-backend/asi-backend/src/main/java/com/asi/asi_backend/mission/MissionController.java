@@ -159,21 +159,37 @@ public class MissionController {
 		return Map.of("missionId", id, "aircraftId", request.aircraftId(), "status", "assigned");
 	}
 
+	@PostMapping("/{id}/cancel")
+	@Operation(summary = "Cancel a submitted mission and notify its assigned aircraft on next sync")
+	@Transactional
+	public Map<String, Object> cancel(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest servletRequest) {
+		UUID owner = operatorId(jwt);
+		int changed = jdbc.update("UPDATE missions SET status='cancelled',updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=? AND owner_id=? AND status='submitted'", id, owner);
+		if (changed == 0) throw new ResponseStatusException(HttpStatus.CONFLICT);
+		jdbc.update("UPDATE commands SET command_status='expired' WHERE mission_id=? AND command_status IN ('queued','delivered')", id);
+		jdbc.update("INSERT INTO mission_events (id,mission_id,occurred_at,level,event_text,source) VALUES (?,?,CURRENT_TIMESTAMP,'warn','Mission cancelled by operator','operator')", UUID.randomUUID(), id);
+		jdbc.update("INSERT INTO audit_events (id,actor_id,event_type,subject_type,subject_id,outcome,correlation_id,details_json) VALUES (?,?, 'mission.cancelled','mission',?,'success',?,'{}')",
+			UUID.randomUUID(), owner, id.toString(), String.valueOf(servletRequest.getAttribute("correlationId")));
+		return Map.of("missionId", id, "status", "cancelled");
+	}
+
 	@GetMapping("/sync")
 	@Operation(summary = "Synchronize assigned missions and queued commands", description = "Aircraft authenticated with signed device headers may send If-None-Match to receive 304 when unchanged.")
 	public ResponseEntity<Map<String, Object>> sync(org.springframework.security.core.Authentication authentication,
 		@org.springframework.web.bind.annotation.RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
 		String aircraftId = authentication.getName();
 		if (aircraftId == null || !deviceRegistry.activeKeys().containsKey(aircraftId)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-		jdbc.update("UPDATE commands SET command_status='expired' WHERE command_status='queued' AND expires_at < CURRENT_TIMESTAMP AND aircraft_id=?", aircraftId);
-		jdbc.update("UPDATE commands SET command_status='expired' WHERE command_status='queued' AND aircraft_id=? AND mission_id IN (SELECT id FROM missions WHERE status<>'submitted')", aircraftId);
-		List<Map<String, Object>> missions = jdbc.query("SELECT m.id,m.manifest_json,m.manifest_signature,m.manifest_hmac,m.signature_key_id,m.version FROM missions m JOIN mission_assignments a ON a.mission_id=m.id WHERE a.aircraft_id=? AND a.loaded_at IS NULL AND m.status='submitted' ORDER BY a.assigned_at LIMIT 10",
+		jdbc.update("UPDATE commands SET command_status='expired' WHERE command_status IN ('queued','delivered') AND expires_at < CURRENT_TIMESTAMP AND aircraft_id=?", aircraftId);
+		jdbc.update("UPDATE commands SET command_status='expired' WHERE command_status IN ('queued','delivered') AND aircraft_id=? AND mission_id IN (SELECT id FROM missions WHERE status<>'submitted')", aircraftId);
+		List<Map<String, Object>> missions = jdbc.query("SELECT m.id,m.manifest_json,m.manifest_signature,m.manifest_hmac,m.signature_key_id,m.version FROM missions m JOIN mission_assignments a ON a.mission_id=m.id WHERE a.aircraft_id=? AND m.status='submitted' ORDER BY a.assigned_at LIMIT 10",
 			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class), "manifest", rs.getString("manifest_json"),
 				"signature", java.util.Base64.getEncoder().encodeToString(rs.getBytes("manifest_signature")),
 				"hmac", java.util.Base64.getEncoder().encodeToString(rs.getBytes("manifest_hmac")), "keyId", rs.getString("signature_key_id"), "version", rs.getLong("version")), aircraftId);
-		List<Map<String, Object>> commands = jdbc.query("SELECT id,mission_id,command_type,priority,created_at,expires_at FROM commands WHERE aircraft_id=? AND command_status='queued' AND expires_at > CURRENT_TIMESTAMP ORDER BY priority DESC,created_at,id LIMIT 100",
-			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class), "missionId", rs.getObject("mission_id", UUID.class), "type", rs.getString("command_type"), "priority", rs.getInt("priority"), "createdAt", rs.getTimestamp("created_at").toInstant().toString(), "expiresAt", rs.getTimestamp("expires_at").toInstant().toString()), aircraftId);
-		Map<String, Object> body = Map.of("missions", missions, "commands", commands);
+		List<Map<String, Object>> commands = jdbc.query("SELECT id,mission_id,command_type,command_status,priority,created_at,expires_at FROM commands WHERE aircraft_id=? AND command_status IN ('queued','delivered') AND expires_at > CURRENT_TIMESTAMP ORDER BY priority DESC,created_at,id LIMIT 100",
+			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class), "missionId", rs.getObject("mission_id", UUID.class), "type", rs.getString("command_type"), "status", rs.getString("command_status"), "priority", rs.getInt("priority"), "createdAt", rs.getTimestamp("created_at").toInstant().toString(), "expiresAt", rs.getTimestamp("expires_at").toInstant().toString()), aircraftId);
+		List<Map<String, Object>> missionUpdates = jdbc.query("SELECT m.id,m.status,m.version FROM missions m JOIN mission_assignments a ON a.mission_id=m.id WHERE a.aircraft_id=? AND m.status<>'submitted' ORDER BY a.assigned_at LIMIT 100",
+			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class), "status", rs.getString("status"), "version", rs.getLong("version")), aircraftId);
+		Map<String, Object> body = Map.of("missions", missions, "missionUpdates", missionUpdates, "commands", commands);
 		String etag = "\"" + sha256(serialize(body)) + "\"";
 		if (etag.equals(ifNoneMatch)) return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
 		for (Map<String, Object> command : commands) jdbc.update("UPDATE commands SET command_status='delivered', delivered_at=CURRENT_TIMESTAMP WHERE id=? AND command_status='queued'", command.get("id"));

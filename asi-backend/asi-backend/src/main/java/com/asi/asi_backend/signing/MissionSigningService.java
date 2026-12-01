@@ -6,6 +6,7 @@ import java.security.PrivateKey;
 import java.security.Signature;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.util.Base64;
+import java.util.Map;
 import java.util.TreeMap;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -20,12 +21,18 @@ public class MissionSigningService {
 	private final String privateKeyBase64;
 	private final String hmacKeyBase64;
 	private final String keyId;
+	private final String publicKeyBase64;
 	private final ObjectMapper mapper;
 
 	public MissionSigningService(@Value("${asi.signing.ed25519-private-key-base64:}") String privateKeyBase64,
 		@Value("${asi.signing.hmac-key-base64:}") String hmacKeyBase64,
-		@Value("${asi.signing.key-id:}") String keyId, ObjectMapper mapper) {
-		this.privateKeyBase64 = privateKeyBase64; this.hmacKeyBase64 = hmacKeyBase64; this.keyId = keyId; this.mapper = mapper;
+		@Value("${asi.signing.key-id:}") String keyId, @Value("${asi.signing.ed25519-public-key-base64:}") String publicKeyBase64, ObjectMapper mapper) {
+		this.privateKeyBase64 = privateKeyBase64; this.hmacKeyBase64 = hmacKeyBase64; this.keyId = keyId; this.publicKeyBase64 = publicKeyBase64; this.mapper = mapper;
+	}
+
+	public Map<String, String> publicKey() {
+		if (keyId.isBlank() || publicKeyBase64.isBlank()) throw new IllegalStateException("Mission public key is not configured.");
+		return Map.of("keyId", keyId, "algorithm", "Ed25519", "publicKey", publicKeyBase64);
 	}
 
 	public SignedManifest sign(String missionId, String payloadJson, String geofenceVersion) {

@@ -6,9 +6,11 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.Validator;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -35,7 +37,8 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 public class TelemetryController {
 	private final JdbcTemplate jdbc;
 	private final TelemetrySocketHandler socketHandler;
-	public TelemetryController(JdbcTemplate jdbc, TelemetrySocketHandler socketHandler) { this.jdbc = jdbc; this.socketHandler = socketHandler; }
+	private final Validator validator;
+	public TelemetryController(JdbcTemplate jdbc, TelemetrySocketHandler socketHandler, Validator validator) { this.jdbc = jdbc; this.socketHandler = socketHandler; this.validator = validator; }
 
 	@PostMapping("/ingest")
 	@Operation(summary = "Ingest an aircraft telemetry batch", description = "Requires signed device authentication headers. Duplicate sequence records are ignored.")
@@ -43,50 +46,92 @@ public class TelemetryController {
 	@SecurityRequirement(name = "AircraftTimestamp")
 	@SecurityRequirement(name = "AircraftSignature")
 	@Transactional
-	public Map<String, Object> ingest(@Valid @RequestBody TelemetryBatchRequest batch,
+	public Map<String, Object> ingest(@RequestBody TelemetryBatchRequest batch,
 		Authentication authentication, HttpServletRequest request) {
+		if (!validator.validate(batch).isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		String aircraftId = authentication.getName();
 		if (aircraftId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-		Integer assigned = jdbc.queryForObject("SELECT COUNT(*) FROM mission_assignments WHERE mission_id=? AND aircraft_id=?", Integer.class, batch.missionId(), aircraftId);
-		if (assigned == null || assigned == 0) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+		if (batch.missionId() != null) {
+			Integer assigned = jdbc.queryForObject("SELECT COUNT(*) FROM mission_assignments WHERE mission_id=? AND aircraft_id=?", Integer.class, batch.missionId(), aircraftId);
+			if (assigned == null || assigned == 0) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+		}
 		Object verifiedDigest = request.getAttribute("verifiedPayloadSha256");
 		if (!(verifiedDigest instanceof byte[] digest)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
 		int telemetryInserted = 0, telemetryDuplicates = 0, rfInserted = 0, cameraInserted = 0;
 		java.util.List<Map<String, Object>> acceptedTelemetry = new java.util.ArrayList<>();
 		java.util.List<Map<String, Object>> acceptedRf = new java.util.ArrayList<>();
 		java.util.List<Map<String, Object>> acceptedCamera = new java.util.ArrayList<>();
+		java.util.List<Map<String, Object>> recordResults = new java.util.ArrayList<>();
+		int recordIndex = 0;
 		for (TelemetryBatchRequest.Telemetry item : batch.telemetry()) {
-			if (item.t() > Instant.now().plusSeconds(300).toEpochMilli()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-			int rows = jdbc.update("INSERT INTO telemetry_records (id,aircraft_id,mission_id,sequence_id,recorded_at,latitude,longitude,altitude_m,heading_deg,speed_mps,battery_pct,voltage_v,compute_temp_c,lte_dbm,record_source,payload_sha256) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (aircraft_id,mission_id,sequence_id) DO NOTHING",
-				UUID.randomUUID(), aircraftId, batch.missionId(), item.seq(), OffsetDateTime.ofInstant(Instant.ofEpochMilli(item.t()), ZoneOffset.UTC), item.lat(), item.lng(), item.alt(), item.heading(), item.speed(), item.battery(), item.voltage(), item.tempC(), item.lteDbm(), item.source(), digest);
+			String invalid = invalidReason(item);
+			if (invalid != null) { recordResults.add(result("telemetry", recordIndex++, item == null ? null : item.seq(), "rejected", invalid)); continue; }
+			if (item.t() > Instant.now().plusSeconds(300).toEpochMilli()) { recordResults.add(result("telemetry", recordIndex++, item.seq(), "rejected", "future_timestamp")); continue; }
+			UUID missionScope = batch.missionId() == null ? new UUID(0, 0) : batch.missionId();
+			int rows = jdbc.update("INSERT INTO telemetry_records (id,aircraft_id,mission_id,mission_scope,sequence_id,recorded_at,latitude,longitude,altitude_m,altitude_reference,heading_deg,speed_mps,battery_pct,voltage_v,compute_temp_c,lte_dbm,record_source,payload_sha256) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+				UUID.randomUUID(), aircraftId, batch.missionId(), missionScope, item.seq(), OffsetDateTime.ofInstant(Instant.ofEpochMilli(item.t()), ZoneOffset.UTC), item.lat(), item.lng(), item.alt(), item.altitudeReference(), item.heading(), item.speed(), item.battery(), item.voltage(), item.tempC(), item.lteDbm(), item.source(), digest);
+			recordResults.add(result("telemetry", recordIndex++, item.seq(), rows == 1 ? "accepted" : "duplicate", null));
 			if (rows == 1) {
 				telemetryInserted++;
 				Map<String, Object> record = new java.util.LinkedHashMap<>();
-				record.put("seq", item.seq()); record.put("t", item.t()); record.put("lat", item.lat()); record.put("lng", item.lng()); record.put("alt", item.alt());
+				record.put("seq", item.seq()); record.put("t", item.t()); record.put("lat", item.lat()); record.put("lng", item.lng()); record.put("alt", item.alt()); record.put("altitudeReference", item.altitudeReference());
 				record.put("heading", item.heading()); record.put("speed", item.speed()); record.put("battery", item.battery()); record.put("voltage", item.voltage());
 				record.put("tempC", item.tempC()); record.put("lteDbm", item.lteDbm()); record.put("source", item.source()); acceptedTelemetry.add(record);
 			} else telemetryDuplicates++;
 		}
+		recordIndex = 0;
 		for (TelemetryBatchRequest.RadioDetection item : batch.rfDetections()) {
-			if (item.t() > Instant.now().plusSeconds(300).toEpochMilli()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+			String invalid = invalidReason(item);
+			if (invalid != null) { recordResults.add(result("rfDetection", recordIndex++, item == null ? null : item.id(), "rejected", invalid)); continue; }
+			if (item.t() > Instant.now().plusSeconds(300).toEpochMilli()) { recordResults.add(result("rfDetection", recordIndex++, item.id(), "rejected", "future_timestamp")); continue; }
 			int inserted = jdbc.update("INSERT INTO rf_detections (id,aircraft_id,mission_id,sequence_id,frequency_mhz,signal_dbm,latitude,longitude,recorded_at,confidence,classification,review_status,payload_sha256) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (aircraft_id,id) DO NOTHING",
 				item.id(), aircraftId, batch.missionId(), item.seq(), item.freqMHz(), item.dbm(), item.lat(), item.lng(), OffsetDateTime.ofInstant(Instant.ofEpochMilli(item.t()), ZoneOffset.UTC), item.confidence(), item.classification(), "new", digest);
+			recordResults.add(result("rfDetection", recordIndex++, item.id(), inserted == 1 ? "accepted" : "duplicate", null));
 			if (inserted == 1) { rfInserted++; acceptedRf.add(Map.of("id", item.id(), "freqMHz", item.freqMHz(), "dbm", item.dbm(), "lat", item.lat(), "lng", item.lng(), "t", item.t(), "confidence", item.confidence(), "classification", item.classification(), "status", "new")); }
 		}
+		recordIndex = 0;
 		for (TelemetryBatchRequest.VisualDetection item : batch.cameraDetections()) {
-			if (item.t() > Instant.now().plusSeconds(300).toEpochMilli()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+			String invalid = invalidReason(item);
+			if (invalid != null) { recordResults.add(result("cameraDetection", recordIndex++, item == null ? null : item.id(), "rejected", invalid)); continue; }
+			if (item.t() > Instant.now().plusSeconds(300).toEpochMilli()) { recordResults.add(result("cameraDetection", recordIndex++, item.id(), "rejected", "future_timestamp")); continue; }
 			int inserted = jdbc.update("INSERT INTO camera_detections (id,aircraft_id,mission_id,sequence_id,label,confidence,latitude,longitude,recorded_at,payload_sha256) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT (aircraft_id,id) DO NOTHING",
 				item.id(), aircraftId, batch.missionId(), item.t(), item.label(), item.confidence(), item.lat(), item.lng(), OffsetDateTime.ofInstant(Instant.ofEpochMilli(item.t()), ZoneOffset.UTC), digest);
+			recordResults.add(result("cameraDetection", recordIndex++, item.id(), inserted == 1 ? "accepted" : "duplicate", null));
 			if (inserted == 1) { cameraInserted++; acceptedCamera.add(Map.of("id", item.id(), "mission", batch.missionId().toString(), "label", item.label(), "confidence", item.confidence(), "lat", item.lat(), "lng", item.lng(), "t", item.t())); }
 		}
-		if (!acceptedTelemetry.isEmpty() || !acceptedRf.isEmpty() || !acceptedCamera.isEmpty()) {
-			Map<String, Object> event = Map.of("missionId", batch.missionId(), "telemetry", acceptedTelemetry, "rfDetections", acceptedRf, "cameraDetections", acceptedCamera);
+		List<Map<String, Object>> acceptedEvents = new java.util.ArrayList<>();
+		recordIndex = 0;
+		for (TelemetryBatchRequest.OperationalEvent event : batch.events() == null ? java.util.List.<TelemetryBatchRequest.OperationalEvent>of() : batch.events()) {
+			String invalid = invalidReason(event);
+			if (invalid != null) { recordResults.add(result("event", recordIndex++, event == null ? null : event.id(), "rejected", invalid)); continue; }
+			if (event.t() > Instant.now().plusSeconds(300).toEpochMilli()) { recordResults.add(result("event", recordIndex++, event.id(), "rejected", "future_timestamp")); continue; }
+			int inserted = jdbc.update("INSERT INTO mission_events (id,mission_id,occurred_at,level,event_text,source) VALUES (?,?,?,?,?,'aircraft') ON CONFLICT (id) DO NOTHING",
+				event.id(), batch.missionId(), OffsetDateTime.ofInstant(Instant.ofEpochMilli(event.t()), ZoneOffset.UTC), event.level(), event.text());
+			recordResults.add(result("event", recordIndex++, event.id(), inserted == 1 ? "accepted" : "duplicate", null));
+			if (inserted == 1 && batch.missionId() != null) acceptedEvents.add(Map.of("id", event.id(), "t", event.t(), "level", event.level(), "text", event.text()));
+		}
+		if (!acceptedTelemetry.isEmpty() || !acceptedRf.isEmpty() || !acceptedCamera.isEmpty() || !acceptedEvents.isEmpty()) {
+			Map<String, Object> event = new java.util.LinkedHashMap<>();
+			event.put("missionId", batch.missionId()); event.put("telemetry", acceptedTelemetry); event.put("rfDetections", acceptedRf);
+			event.put("cameraDetections", acceptedCamera); event.put("events", acceptedEvents);
 			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 				@Override public void afterCommit() { socketHandler.publish(batch.missionId(), event); }
 			});
 		}
 		return Map.of("accepted", true, "telemetryInserted", telemetryInserted, "duplicates", telemetryDuplicates,
-			"rfInserted", rfInserted, "cameraInserted", cameraInserted);
+			"rfInserted", rfInserted, "cameraInserted", cameraInserted, "records", recordResults);
+	}
+
+	private String invalidReason(Object value) {
+		if (value == null) return "null_record";
+		var violations = validator.validate(value);
+		if (violations.isEmpty()) return null;
+		return "invalid_" + violations.iterator().next().getPropertyPath().toString();
+	}
+
+	private Map<String, Object> result(String type, int index, Object id, String status, String reason) {
+		Map<String, Object> value = new java.util.LinkedHashMap<>(); value.put("type", type); value.put("index", index);
+		if (id != null) value.put("id", id); value.put("status", status); if (reason != null) value.put("reason", reason); return value;
 	}
 
 	@GetMapping("/missions/{missionId}")
@@ -94,13 +139,13 @@ public class TelemetryController {
 	public java.util.List<Map<String, Object>> missionTelemetry(@PathVariable UUID missionId, @AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
 		UUID owner = UUID.nameUUIDFromBytes(("asi.operator:" + jwt.getSubject().trim().toLowerCase(java.util.Locale.ROOT)).getBytes(StandardCharsets.UTF_8));
 		ensureOwner(missionId, owner);
-		return jdbc.query("SELECT sequence_id,recorded_at,latitude,longitude,altitude_m,heading_deg,speed_mps,battery_pct,voltage_v,compute_temp_c,lte_dbm,record_source FROM telemetry_records WHERE mission_id=? ORDER BY recorded_at,sequence_id LIMIT 10000",
+		return jdbc.query("SELECT sequence_id,recorded_at,latitude,longitude,altitude_m,altitude_reference,heading_deg,speed_mps,battery_pct,voltage_v,compute_temp_c,lte_dbm,record_source FROM telemetry_records WHERE mission_id=? ORDER BY recorded_at,sequence_id LIMIT 10000",
 			(rs, row) -> {
 				Map<String, Object> value = new java.util.LinkedHashMap<>();
 				value.put("seq", rs.getLong("sequence_id")); value.put("t", rs.getTimestamp("recorded_at").toInstant().toEpochMilli());
-				value.put("lat", rs.getDouble("latitude")); value.put("lng", rs.getDouble("longitude")); value.put("alt", rs.getDouble("altitude_m"));
-				value.put("heading", rs.getDouble("heading_deg")); value.put("speed", rs.getDouble("speed_mps")); value.put("battery", rs.getDouble("battery_pct"));
-				value.put("voltage", rs.getDouble("voltage_v")); value.put("tempC", rs.getDouble("compute_temp_c")); value.put("lteDbm", rs.getObject("lte_dbm"));
+				value.put("lat", rs.getDouble("latitude")); value.put("lng", rs.getDouble("longitude")); value.put("alt", rs.getDouble("altitude_m")); value.put("altitudeReference", rs.getString("altitude_reference"));
+				value.put("heading", rs.getObject("heading_deg")); value.put("speed", rs.getObject("speed_mps")); value.put("battery", rs.getObject("battery_pct"));
+				value.put("voltage", rs.getObject("voltage_v")); value.put("tempC", rs.getObject("compute_temp_c")); value.put("lteDbm", rs.getObject("lte_dbm"));
 				value.put("source", rs.getString("record_source")); return value;
 			}, missionId);
 	}

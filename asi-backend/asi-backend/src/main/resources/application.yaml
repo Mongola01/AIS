@@ -41,6 +41,8 @@ asi:
     ed25519-private-key-base64: ${ASI_MISSION_ED25519_PRIVATE_KEY_BASE64:}
     hmac-key-base64: ${ASI_MISSION_HMAC_KEY_BASE64:}
     key-id: ${ASI_MISSION_SIGNING_KEY_ID:}
+    ed25519-public-key-base64: ${ASI_MISSION_ED25519_PUBLIC_KEY_BASE64:}
+  device-keys-file: ${ASI_DEVICE_KEYS_FILE:}
   devices:
     devices:
       - id: ${ASI_DEVICE_0_ID:}
