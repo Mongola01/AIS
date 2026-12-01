@@ -234,19 +234,9 @@ public class MissionController {
 		boolean signingReady = signingService.isConfigured();
 		checks.add(check("signing", "Mission signature", signingReady ? "passed" : "failed",
 			signingReady ? "Signing keys are configured." : "Mission signing keys are not configured.", List.of()));
-		double distance = 0, durationSeconds = draft.waypoints().stream().mapToDouble(MissionDraftRequest.Waypoint::loiter).sum();
-		for (int i = 1; i < draft.waypoints().size(); i++) {
-			MissionDraftRequest.Waypoint previous = draft.waypoints().get(i - 1), next = draft.waypoints().get(i);
-			double segment = distanceMeters(previous.lat(), previous.lng(), next.lat(), next.lng()); distance += segment;
-			durationSeconds += segment / Math.max(1.0, previous.speed());
-		}
-		double batteryUse = durationSeconds / (22.0 * 60.0) * 100.0;
-		double reserve = 100 - batteryUse;
-		String enduranceStatus = batteryUse > 100 || distance > 200_000 ? "failed" : batteryUse > 75 ? "warning" : "passed";
-		checks.add(check("endurance", "Battery endurance", enduranceStatus, String.format(java.util.Locale.ROOT, "%.0f%% estimated consumption using the 22 minute advisory model.", batteryUse), List.of()));
-		String reserveStatus = reserve < 25 ? "failed" : reserve < 30 ? "warning" : "passed";
-		checks.add(check("rtl", "Return-to-launch reserve", reserveStatus, String.format(java.util.Locale.ROOT, "%.0f%% estimated battery reserve; minimum is 25%%.", Math.max(0, reserve)), List.of()));
-		return Map.of("checks", checks, "valid", airspaceOk && signingReady && configFailures.isEmpty() && !"failed".equals(enduranceStatus) && !"failed".equals(reserveStatus));
+		checks.add(check("endurance", "Aircraft endurance", "warning", "Not evaluated: no verified aircraft-specific endurance profile is configured.", List.of()));
+		checks.add(check("rtl", "Return-to-launch reserve", "warning", "Not evaluated: aircraft battery capacity and reserve policy are unavailable.", List.of()));
+		return Map.of("checks", checks, "valid", airspaceOk && signingReady && configFailures.isEmpty());
 	}
 
 	private List<MissionDraftRequest.Coordinate> sampleSegment(MissionDraftRequest.Coordinate start, MissionDraftRequest.Coordinate end, double spacingMeters) {

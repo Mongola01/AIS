@@ -21,7 +21,7 @@ The backend is organized as a modular monolith: one Spring Boot application and 
 
 - The implementation exposes environment-provisioned operator login, mission draft/validation/submission/assignment, geofence management, drone sync/ack, telemetry ingestion and reads, priority commands, reports, and mission-scoped WebSockets. All routes deny by default.
 - Mission and report routes are scoped to the authenticated mission owner. Device operations require a separately provisioned aircraft ID and HMAC key. Browser-facing WebSocket and REST CORS origins must be configured explicitly.
-- Geofence API writes are always non-authoritative. A mission can only be submitted when trusted, authoritative geofence rows have been provisioned through a controlled data import, the mission passes server validation, and Ed25519/HMAC signing keys are available. The supplied SRS does not include an official MACRA/CAA geofence dataset or signed import format.
+- Geofence API writes by an operator with `geofence:manage` are marked authoritative and are used in mission validation. The operator is responsible for entering trusted boundaries and accurate source authority/version metadata. A mission also requires server validation and available Ed25519/HMAC signing keys. The supplied SRS does not include an official MACRA/CAA geofence dataset or signed import format.
 - Device signatures use Base64 HMAC-SHA256 over `timestamp + LF + HTTP method + LF + request path + LF + query string + LF + raw request body`; timestamps must be within 60 seconds. Sequence IDs and detection IDs provide idempotent backfill. The aircraft only initiates outbound requests.
 - Signing keys are read from environment-backed settings for this deployment. Production should replace these with a managed key service and define key rotation/revocation. TLS can be enabled directly with a mounted PKCS#12 keystore (`ASI_TLS_ENABLED=true`, `ASI_TLS_KEY_STORE`, `ASI_TLS_KEY_STORE_PASSWORD`); the local Compose profile defaults to HTTP on loopback.
 - Report exports require a separate 256-bit HMAC key. JSON includes the report HMAC; PDF and CSV include the source report HMAC. This provides integrity for the generated report data, while a regulator-facing deployment should publish a verification tool and retain the exact exported artifacts.
@@ -34,7 +34,7 @@ The backend is organized as a modular monolith: one Spring Boot application and 
 
 ## API workflows
 
-Place search is disabled by default. For Nominatim set `ASI_GEOCODING_ENABLED=true` and configure `ASI_GEOCODING_USER_AGENT` with an identifying application name and monitored contact. `ASI_GEOCODING_URL` selects the provider base URL. Requests are explicit (not autocomplete), cached for 24 hours, and throttled to at most one request per second per process; the in-memory limit is not shared across replicas. Results retain provider attribution. Follow the provider's current terms and use a managed or self-hosted provider for production volume.
+Place search is disabled by default. For Nominatim set `ASI_GEOCODING_ENABLED=true` and configure `ASI_GEOCODING_USER_AGENT` with a descriptive application identifier. `ASI_GEOCODING_URL` selects the provider base URL. Requests are explicit (not autocomplete), cached for 24 hours, and throttled to at most one request per second per process; the in-memory limit is not shared across replicas. Results retain provider attribution. Follow the provider's current terms and use a managed or self-hosted provider for production volume.
 
 | Workflow | Routes |
 |---|---|

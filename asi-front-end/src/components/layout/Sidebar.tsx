@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { AudioWaveform, FileText, HeartPulse, History, LayoutDashboard, LogOut, PanelLeft, PanelLeftClose, Radar, Route, Settings, ShieldAlert, type LucideIcon } from 'lucide-react';
+import { AudioWaveform, FileText, HeartPulse, History, LayoutDashboard, LogOut, PanelLeft, PanelLeftClose, Radar, Route, Settings, ShieldAlert, Plane, type LucideIcon } from 'lucide-react';
 import { hasPermission, ROLE_LABEL, type Permission } from '../../services/permissions';
 import { useAuthStore } from '../../store/authStore';
 
@@ -21,7 +21,7 @@ export function Sidebar() {
   const items = NAV.filter((n) => hasPermission(user?.role, n.perm));
   return (
     <nav className={`sidebar${sidebarCollapsed ? ' collapsed' : ''}`} aria-label="Primary">
-      <div className="brand"><span className="brand-mark" aria-hidden>◈</span>
+      <div className="brand"><span className="brand-mark" aria-hidden><Plane size={22} strokeWidth={1.8} /></span>
         <span className="label"><strong>ASI-AIHS</strong><small>GROUND CONTROL</small></span></div>
       <ul>
         {items.map(({ to, label, icon: Icon, end }) => (

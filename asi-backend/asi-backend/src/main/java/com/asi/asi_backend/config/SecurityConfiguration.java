@@ -51,6 +51,7 @@ public class SecurityConfiguration {
 			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.authorizeHttpRequests(authorize -> authorize
 				.requestMatchers("/api/v1/health", "/api/v1/auth/login").permitAll()
+				.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/health/ready").hasAuthority("mission:view")
 				.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/stream").permitAll()
 				.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/stream/ticket").hasAuthority("mission:view")
 				.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { CameraDetection, MissionEvent, RFDetection, TelemetryRecord } from '../types';
 import { api, type AircraftResponse, type GeofenceResponse, type MissionResponse } from '../services/api';
 
-type StreamState = 'offline' | 'connecting' | 'live' | 'reconnecting';
+type StreamState = 'offline' | 'connecting' | 'live' | 'reconnecting' | 'authentication-error';
 
 interface OperationsState {
   aircraft: AircraftResponse[];

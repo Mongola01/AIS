@@ -20,11 +20,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class NominatimGeocodingProvider implements GeocodingProvider {
+	private static final Logger LOGGER = LoggerFactory.getLogger(NominatimGeocodingProvider.class);
 	private static final long CACHE_TTL_SECONDS = 86_400;
 	private static final int CACHE_MAX = 500;
 	private final boolean enabled;
@@ -48,7 +51,7 @@ public class NominatimGeocodingProvider implements GeocodingProvider {
 	@PostConstruct
 	void validateConfiguration() {
 		if (enabled && (userAgent.isBlank() || userAgent.length() < 8)) {
-			throw new IllegalStateException("ASI_GEOCODING_USER_AGENT must identify this application and provide a contact when Nominatim is enabled.");
+			throw new IllegalStateException("ASI_GEOCODING_USER_AGENT must identify this application when Nominatim is enabled.");
 		}
 	}
 
@@ -68,7 +71,10 @@ public class NominatimGeocodingProvider implements GeocodingProvider {
 		try {
 			lastRequest = Instant.now();
 			HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-			if (response.statusCode() < 200 || response.statusCode() >= 300) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Place search provider is unavailable.");
+			if (response.statusCode() < 200 || response.statusCode() >= 300) {
+				LOGGER.warn("Place search provider returned HTTP {}", response.statusCode());
+				throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Place search provider is unavailable.");
+			}
 			List<PlaceSearchResult> results = parse(response.body());
 			cache.put(normalized, new Cached(Instant.now().plusSeconds(CACHE_TTL_SECONDS), results));
 			return results;
@@ -76,6 +82,7 @@ public class NominatimGeocodingProvider implements GeocodingProvider {
 			Thread.currentThread().interrupt();
 			throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Place search was interrupted.");
 		} catch (IOException | IllegalArgumentException ex) {
+			LOGGER.warn("Place search provider request failed: {}", ex.getClass().getSimpleName());
 			throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Place search provider returned an invalid response.");
 		}
 	}

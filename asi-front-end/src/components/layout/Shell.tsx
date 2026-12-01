@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { Bell, Cloud, Plane, Signal, WifiOff } from 'lucide-react';
+import { Plane, WifiOff } from 'lucide-react';
 import { Sidebar, NAV } from './Sidebar';
 import { useAuthStore } from '../../store/authStore';
 import { useSimLoop } from '../../features/live-operations/useSimLoop';
@@ -22,14 +22,10 @@ export function Shell() {
       <Sidebar />
       <div className="main">
         {pathname !== '/live' ? <header className="topbar">
-          <div><h1>{title}</h1><span className="top-context">M-024 / Lilongwe spectrum survey · Malawi · Area 43</span></div>
+          <div><p className="top-context">Ground control</p><h1>{title}</h1></div>
           <div className="status-row" aria-label="System status (simulated)">
-            <span className="chip chip-demo">DEMO / SIMULATED</span>
-            <span className="chip" aria-label="Aircraft: not connected"><Plane size={15} aria-hidden /> Aircraft: not connected</span>
-            <span className="chip" aria-label="Cellular: unavailable"><Signal size={15} aria-hidden /> Cellular: unavailable</span>
-            <span className="chip" aria-label="Data: saved on this device"><Cloud size={15} aria-hidden /> Saved on this device</span>
-            <span className="chip" aria-label="Notifications: none"><Bell size={15} aria-hidden /> No new alerts</span>
-            {user ? <span className="chip">{ROLE_LABEL[user.role]}</span> : null}
+            <span className="chip" aria-label="Simulation state"><Plane size={15} aria-hidden /> Demo / simulated</span>
+            {user ? <span className="chip chip-role">{ROLE_LABEL[user.role]}</span> : null}
           </div>
         </header> : null}
         {!online ? <div className="banner warn" role="status"><WifiOff size={14} aria-hidden /> You are offline. Local drafts remain available; map tiles may not load.</div> : null}

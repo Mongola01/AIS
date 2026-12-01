@@ -110,6 +110,18 @@ export interface GeofenceResponse {
   sourceVersion: string;
 }
 
+export interface GeofenceWriteRequest {
+  name: string;
+  type: 'authorized' | 'restricted';
+  shape: 'polygon' | 'circle';
+  points?: { lat: number; lng: number }[];
+  center?: { lat: number; lng: number };
+  radiusM?: number;
+  maxAltM: number;
+  sourceAuthority: string;
+  sourceVersion: string;
+}
+
 export interface QueuedCommand {
   id: string;
   type: 'loiter' | 'rtl' | 'abort';
@@ -121,6 +133,7 @@ export interface QueuedCommand {
 
 export interface StreamTicketResponse { ticket: string; expiresIn: number }
 export interface PlaceSearchResult { id: string; label: string; lat: number; lng: number; attribution: string }
+export interface ReadinessResponse { status: 'UP' | 'DOWN'; checks: { database: 'UP' | 'DOWN' } }
 
 export const api = {
   login: (username: string, password: string, code: string) =>
@@ -163,9 +176,12 @@ export const api = {
   missionEvents: (missionId: string, token: string) =>
     request<MissionEvent[]>(`/telemetry/missions/${encodeURIComponent(missionId)}/events`, {}, token),
   listGeofences: (token: string) => request<GeofenceResponse[]>('/geofences', {}, token),
+  upsertGeofence: (id: string, payload: GeofenceWriteRequest, token: string) =>
+    request<Record<string, unknown>>(`/geofences/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) }, token),
   deleteGeofence: (id: string, token: string) =>
     request<void>(`/geofences/${encodeURIComponent(id)}`, { method: 'DELETE' }, token),
   health: () => request<{ status: string }>('/health'),
+  readiness: (token: string) => request<ReadinessResponse>('/health/ready', {}, token),
   report: (missionId: string, token: string) =>
     request<Record<string, unknown>>(`/reports/${encodeURIComponent(missionId)}`, {}, token),
   exportReport: async (missionId: string, format: 'pdf' | 'csv' | 'json', token: string): Promise<Blob> => {

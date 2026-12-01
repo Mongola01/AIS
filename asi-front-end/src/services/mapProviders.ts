@@ -11,8 +11,8 @@ const env = import.meta.env;
 export const MAP_PROVIDERS: MapProvider[] = [
   {
     id: 'dark',
-    name: 'Dark · Carto',
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    name: 'Voyager · CARTO',
+    url: env.VITE_MAP_CARTO_RASTER_URL ?? 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
     maxZoom: 20,
   },

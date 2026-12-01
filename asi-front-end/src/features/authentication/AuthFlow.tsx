@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Plane } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="auth">
       <section className="auth-card">
-        <div className="brand"><span className="brand-mark" aria-hidden>◈</span><span><strong>ASI-AIHS</strong><small>GROUND CONTROL</small></span></div>
-        <p className="banner info">Sign in with an operator account provisioned by the system administrator.</p>
+        <div className="brand"><span className="brand-mark" aria-hidden><Plane size={22} strokeWidth={1.8} /></span><span><strong>ASI-AIHS</strong><small>GROUND CONTROL</small></span></div>
+        <p className="auth-context">Operator sign-in</p>
         {children}
         <p className="muted small">University of Malawi · Collaborative Research Team · Research deployment</p>
       </section>

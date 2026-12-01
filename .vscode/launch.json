@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "ASI Backend",
+      "request": "launch",
+      "mainClass": "com.asi.asi_backend.AsiBackendApplication",
+      "projectName": "asi-backend",
+      "cwd": "${workspaceFolder}/asi-backend/asi-backend",
+      "envFile": "${workspaceFolder}/asi-backend/asi-backend/.env"
+    }
+  ]
+}

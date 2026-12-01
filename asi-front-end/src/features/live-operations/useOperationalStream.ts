@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { api } from '../../services/api';
+import { api, ApiError } from '../../services/api';
 import type { CameraDetection, RFDetection, TelemetryRecord } from '../../types';
 import { useOperationsStore } from '../../store/operationsStore';
 
@@ -122,6 +122,13 @@ export function useOperationalStream(missionIds: string[], selectedMissionId: st
         };
       } catch (error) {
         if (!active) return;
+        if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+          if (missionId === selectedMissionId) {
+            setStreamState('authentication-error');
+            setStreamError('Stream authentication or mission authorization failed. Sign in again or select an authorized mission.');
+          }
+          return;
+        }
         if (missionId === selectedMissionId) {
           setStreamState('reconnecting');
           setStreamError(error instanceof Error ? error.message : 'Could not establish the telemetry stream.');

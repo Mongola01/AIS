@@ -206,9 +206,9 @@ export default function LiveOperations() {
           <span>STATUS <strong>{selectedMission?.status?.toUpperCase() ?? 'UNASSIGNED'}</strong></span>
         </div>
         <div className="operations-system">
-          <span className={`ops-state ${streamState === 'live' ? 'healthy' : streamState === 'connecting' || streamState === 'reconnecting' ? 'warning' : ''}`}>
+          <span className={`ops-state ${streamState === 'live' ? 'healthy' : streamState === 'connecting' || streamState === 'reconnecting' ? 'warning' : streamState === 'authentication-error' ? 'critical' : ''}`}>
             {streamState === 'live' ? <Wifi size={14} /> : streamState === 'offline' ? <WifiOff size={14} /> : <Activity size={14} />}
-            SELECTED STREAM {streamState.toUpperCase()}
+            {streamState === 'live' ? 'WEBSOCKET CONNECTED' : streamState === 'authentication-error' ? 'STREAM AUTHENTICATION FAILED' : `SELECTED STREAM ${streamState.toUpperCase()}`}
           </span>
           <span className="ops-state"><CircleDot size={13} /> API {loading ? 'SYNCING' : error ? 'ERROR' : token ? 'CONNECTED' : 'OFFLINE'}</span>
           {streamError ? <span className="ops-stream-error" role="status">{streamError}</span> : null}
@@ -324,7 +324,7 @@ export default function LiveOperations() {
 
       <footer className="operations-footer">
         <div className="ops-footer-summary">
-          <span><i className={`state-dot ${streamState === 'live' ? 'healthy' : 'unknown'}`} />Selected WebSocket {streamState}</span>
+          <span><i className={`state-dot ${streamState === 'live' ? 'healthy' : streamState === 'authentication-error' ? 'critical' : 'unknown'}`} />Selected WebSocket {streamState}</span>
           <span><i className={`state-dot ${aircraft.length && stale === 0 ? 'healthy' : 'unknown'}`} />Telemetry {aircraft.length ? `${connected}/${aircraft.length} fresh` : 'not available'}</span>
           <span>Stream message {lastMessageAt ? fmtUtc(lastMessageAt) : 'not received'}</span>
           <span>API data refreshes every 30 seconds</span>
