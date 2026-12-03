@@ -1,0 +1,104 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/claude/venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/claude/asi-aircraft-agent
+configfile: pyproject.toml
+plugins: asyncio-1.5.0, cov-7.1.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 3 items
+
+tests/sitl/test_sitl.py::test_connects_within_10s_and_reports_honest_real_telemetry 2026-12-02 23:09:16 [info     ] agent.starting                 environment=simulation mode=read-only source=mavsdk uri=udpin://0.0.0.0:14540
+[34m[11:09:16|Info ] [0mMAVSDK version: v4.3.0 (mavsdk_impl.cpp:62)
+2026-12-02 23:09:16 [info     ] px4.connecting                 component_id=195 mavsdk_version=v4.3.0 system_id=1 uri=udpin://0.0.0.0:14540
+[34m[11:09:16|Info ] [0mNew system on: 127.0.0.1:14580 (system ID: 1) (udp_connection.cpp:283)
+[32m[11:09:16|Debug] [0mComponent Autopilot (component ID: 1) added. (system_impl.cpp:533)
+[32m[11:09:16|Debug] [0mDiscovered component Autopilot (system ID: 1, component ID: 1) (system_impl.cpp:663)
+2026-12-02 23:09:16 [info     ] px4.autopilot_found            system_id=1
+2026-12-02 23:09:17 [info     ] state.transition               at=2026-12-02T23:09:17.195678+00:00 from_state=connecting reason=sdk_connected subject=link to_state=connected transition_id=2325bd97-f96a-4044-b723-77c142940a41
+2026-12-02 23:09:19 [info     ] agent.stopping
+2026-12-02 23:09:19 [info     ] agent.stopped
+PASSED
+tests/sitl/test_sitl.py::test_read_only_the_vehicle_state_never_changes_during_monitoring 2026-12-02 23:09:23 [info     ] agent.starting                 environment=simulation mode=read-only source=mavsdk uri=udpin://0.0.0.0:14540
+[34m[11:09:23|Info ] [0mMAVSDK version: v4.3.0 (mavsdk_impl.cpp:62)
+[34m[11:09:23|Info ] [0mNew system on: 127.0.0.1:14580 (system ID: 1) (udp_connection.cpp:283)
+[32m[11:09:23|Debug] [0mComponent Autopilot (component ID: 1) added. (system_impl.cpp:533)
+2026-12-02 23:09:23 [info     ] px4.connecting                 component_id=195 mavsdk_version=v4.3.0 system_id=1 uri=udpin://0.0.0.0:14540
+[32m[11:09:23|Debug] [0mDiscovered component Autopilot (system ID: 1, component ID: 1) (system_impl.cpp:663)
+2026-12-02 23:09:23 [info     ] px4.autopilot_found            system_id=1
+2026-12-02 23:09:24 [info     ] state.transition               at=2026-12-02T23:09:24.065533+00:00 from_state=connecting reason=sdk_connected subject=link to_state=connected transition_id=1b2b2004-0266-47b4-9d1b-ecdc62b0d58d
+2026-12-02 23:09:36 [info     ] agent.stopping
+2026-12-02 23:09:36 [info     ] agent.stopped
+PASSED
+tests/sitl/test_sitl.py::test_loss_and_reconnection_cycles 2026-12-02 23:09:40 [info     ] agent.starting                 environment=simulation mode=read-only source=mavsdk uri=udpin://0.0.0.0:14540
+[34m[11:09:40|Info ] [0mMAVSDK version: v4.3.0 (mavsdk_impl.cpp:62)
+2026-12-02 23:09:40 [info     ] px4.connecting                 component_id=195 mavsdk_version=v4.3.0 system_id=1 uri=udpin://0.0.0.0:14540
+[34m[11:09:40|Info ] [0mNew system on: 127.0.0.1:14580 (system ID: 1) (udp_connection.cpp:283)
+[32m[11:09:40|Debug] [0mComponent Autopilot (component ID: 1) added. (system_impl.cpp:533)
+[32m[11:09:41|Debug] [0mDiscovered component Autopilot (system ID: 1, component ID: 1) (system_impl.cpp:663)
+2026-12-02 23:09:41 [info     ] px4.autopilot_found            system_id=1
+2026-12-02 23:09:41 [info     ] state.transition               at=2026-12-02T23:09:41.747174+00:00 from_state=connecting reason=sdk_connected subject=link to_state=connected transition_id=03d59071-cb08-4e9d-b8cb-9ad8fedf4143
+[34m[11:09:44|Info ] [0mHeartbeats from system 1 timed out (system_impl.cpp:438)
+2026-12-02 23:09:45 [info     ] state.transition               at=2026-12-02T23:09:45.323278+00:00 from_state=connected reason=sdk_disconnected subject=link to_state=disconnected transition_id=4023753a-c486-4c53-a9c9-91ffc99453ba
+[32m[11:09:46|Debug] [0mDiscovered component Autopilot (system ID: 1, component ID: 1) (system_impl.cpp:663)
+2026-12-02 23:09:49 [info     ] event                          code=source.resubscribe detail='link restored: re-subscribing telemetry streams' event_id=72c1c611-dde3-4ec0-a5d9-9fe7b2024ba3
+2026-12-02 23:09:49 [info     ] state.transition               at=2026-12-02T23:09:49.886119+00:00 from_state=disconnected reason=sdk_connected subject=link to_state=connected transition_id=139c2544-3fa5-4bab-9552-6db80502efaa
+[34m[11:09:52|Info ] [0mHeartbeats from system 1 timed out (system_impl.cpp:438)
+2026-12-02 23:09:53 [info     ] state.transition               at=2026-12-02T23:09:53.795269+00:00 from_state=connected reason=sdk_disconnected subject=link to_state=disconnected transition_id=69920026-5a5d-4cda-a974-7ee71f401b87
+[32m[11:09:55|Debug] [0mDiscovered component Autopilot (system ID: 1, component ID: 1) (system_impl.cpp:663)
+2026-12-02 23:09:57 [info     ] event                          code=source.resubscribe detail='link restored: re-subscribing telemetry streams' event_id=7f97daa3-ccfe-45a2-a6a2-bbcdf80087d8
+2026-12-02 23:09:58 [info     ] state.transition               at=2026-12-02T23:09:58.354507+00:00 from_state=disconnected reason=sdk_connected subject=link to_state=connected transition_id=e6ad4b2f-3595-45e7-911b-e28e092684c1
+[34m[11:10:01|Info ] [0mHeartbeats from system 1 timed out (system_impl.cpp:438)
+2026-12-02 23:10:02 [info     ] state.transition               at=2026-12-02T23:10:02.263879+00:00 from_state=connected reason=sdk_disconnected subject=link to_state=disconnected transition_id=ea58b942-ae8d-433d-a861-f352e17abe5e
+[32m[11:10:03|Debug] [0mDiscovered component Autopilot (system ID: 1, component ID: 1) (system_impl.cpp:663)
+2026-12-02 23:10:06 [info     ] event                          code=source.resubscribe detail='link restored: re-subscribing telemetry streams' event_id=6d3055e6-f0f4-4b45-9d0f-7e8925937407
+2026-12-02 23:10:06 [info     ] state.transition               at=2026-12-02T23:10:06.814922+00:00 from_state=disconnected reason=sdk_connected subject=link to_state=connected transition_id=12917e7e-c514-4601-9841-fa72bad84613
+[34m[11:10:09|Info ] [0mHeartbeats from system 1 timed out (system_impl.cpp:438)
+2026-12-02 23:10:10 [info     ] state.transition               at=2026-12-02T23:10:10.730451+00:00 from_state=connected reason=sdk_disconnected subject=link to_state=disconnected transition_id=c50bab29-f344-4950-81f3-95d2e2fa1a9d
+[32m[11:10:12|Debug] [0mDiscovered component Autopilot (system ID: 1, component ID: 1) (system_impl.cpp:663)
+2026-12-02 23:10:14 [info     ] event                          code=source.resubscribe detail='link restored: re-subscribing telemetry streams' event_id=b35ce76e-d00b-44d2-8496-f292790918f0
+2026-12-02 23:10:15 [info     ] state.transition               at=2026-12-02T23:10:15.288002+00:00 from_state=disconnected reason=sdk_connected subject=link to_state=connected transition_id=471a55b4-2b79-4c43-b30a-786298e10bec
+[34m[11:10:18|Info ] [0mHeartbeats from system 1 timed out (system_impl.cpp:438)
+2026-12-02 23:10:19 [info     ] state.transition               at=2026-12-02T23:10:19.204063+00:00 from_state=connected reason=sdk_disconnected subject=link to_state=disconnected transition_id=6a67ba18-87cc-4c6c-b8d9-ea0aa5d9f810
+[32m[11:10:20|Debug] [0mDiscovered component Autopilot (system ID: 1, component ID: 1) (system_impl.cpp:663)
+2026-12-02 23:10:23 [info     ] event                          code=source.resubscribe detail='link restored: re-subscribing telemetry streams' event_id=2cdc34f8-da7b-44ae-b6d8-cabeaf685d5c
+2026-12-02 23:10:23 [info     ] state.transition               at=2026-12-02T23:10:23.562492+00:00 from_state=disconnected reason=sdk_connected subject=link to_state=connected transition_id=68a890e2-d079-4ca5-8fdc-7502d9c5233a
+2026-12-02 23:10:24 [info     ] agent.stopping
+2026-12-02 23:10:24 [info     ] agent.stopped
+
+SITL CYCLE TIMINGS: [{'cycle': 1, 'loss_detected_s': 3.59, 'reconnected_s': 0.56, 'streams_value_s': 1.27, 'tasks_delta': 0, 'fd_delta': 0}, {'cycle': 2, 'loss_detected_s': 3.19, 'reconnected_s': 0.56, 'streams_value_s': 1.27, 'tasks_delta': 0, 'fd_delta': 0}, {'cycle': 3, 'loss_detected_s': 3.19, 'reconnected_s': 0.51, 'streams_value_s': 0.51, 'tasks_delta': 0, 'fd_delta': 0}, {'cycle': 4, 'loss_detected_s': 3.95, 'reconnected_s': 0.56, 'streams_value_s': 0.56, 'tasks_delta': 0, 'fd_delta': 0}, {'cycle': 5, 'loss_detected_s': 3.9, 'reconnected_s': 0.56, 'streams_value_s': 1.27, 'tasks_delta': 0, 'fd_delta': 0}]
+PASSED
+
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                                Stmts   Miss  Cover
+-------------------------------------------------------
+app/__init__.py                         0      0   100%
+app/adapters/__init__.py                0      0   100%
+app/adapters/mavsdk_source.py         146     30    79%
+app/adapters/mock_source.py            32      1    97%
+app/aircraft/__init__.py                0      0   100%
+app/aircraft/display.py                27      3    89%
+app/aircraft/health.py                 14      1    93%
+app/aircraft/link_monitor.py           55      0   100%
+app/aircraft/normaliser.py             91      5    95%
+app/aircraft/readonly_guard.py         40      1    98%
+app/aircraft/recorder.py               30      1    97%
+app/aircraft/snapshot.py               67      0   100%
+app/aircraft/source.py                 32      0   100%
+app/aircraft/status_classifier.py      77      0   100%
+app/core/__init__.py                    0      0   100%
+app/core/clock.py                      53      2    96%
+app/core/config.py                    121      2    98%
+app/core/lifecycle.py                 133      3    98%
+app/core/logging.py                    27     18    33%
+app/core/supervisor.py                 20      0   100%
+app/domain/__init__.py                  0      0   100%
+app/domain/altitude.py                  8      0   100%
+app/domain/readings.py                 40      1    98%
+app/domain/status.py                   62      0   100%
+app/domain/telemetry.py                29      1    97%
+app/main.py                            54     54     0%
+-------------------------------------------------------
+TOTAL                                1158    123    89%
+========================= 3 passed in 72.49s (0:01:12) =========================

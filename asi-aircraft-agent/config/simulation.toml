@@ -1,0 +1,7 @@
+# Laptop + PX4 SIH. Read-only monitoring.
+[logging]
+level = "INFO"
+format = "console"
+
+[display]
+mode = "table"

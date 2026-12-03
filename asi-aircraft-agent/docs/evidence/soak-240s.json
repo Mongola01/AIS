@@ -1,0 +1,196 @@
+{
+  "duration_s": 240.0,
+  "exit_code": 0,
+  "snapshots": 240,
+  "error_events": 0,
+  "warning_events": 0,
+  "error_detail": [],
+  "transitions": [
+    [
+      "link",
+      "connecting",
+      "connected"
+    ]
+  ],
+  "rss_after_warmup_mb": 50.7,
+  "rss_end_mb": 50.7,
+  "rss_growth_pct_after_warmup": 0.0,
+  "fds_first_last": [
+    12,
+    12
+  ],
+  "tasks_first_last": [
+    20,
+    20
+  ],
+  "samples": [
+    {
+      "t": 10,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 10
+    },
+    {
+      "t": 20,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 20
+    },
+    {
+      "t": 30,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 30
+    },
+    {
+      "t": 40,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 40
+    },
+    {
+      "t": 50,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 50
+    },
+    {
+      "t": 60,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 60
+    },
+    {
+      "t": 70,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 70
+    },
+    {
+      "t": 80,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 80
+    },
+    {
+      "t": 90,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 90
+    },
+    {
+      "t": 100,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 100
+    },
+    {
+      "t": 110,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 110
+    },
+    {
+      "t": 120,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 120
+    },
+    {
+      "t": 130,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 130
+    },
+    {
+      "t": 140,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 140
+    },
+    {
+      "t": 150,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 150
+    },
+    {
+      "t": 160,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 160
+    },
+    {
+      "t": 170,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 170
+    },
+    {
+      "t": 180,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 180
+    },
+    {
+      "t": 190,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 190
+    },
+    {
+      "t": 200,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 200
+    },
+    {
+      "t": 210,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 210
+    },
+    {
+      "t": 220,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 220
+    },
+    {
+      "t": 230,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 230
+    },
+    {
+      "t": 240,
+      "rss_mb": 50.7,
+      "fds": 12,
+      "tasks": 20,
+      "snapshots": 240
+    }
+  ]
+}

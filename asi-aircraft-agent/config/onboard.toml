@@ -1,0 +1,12 @@
+# Raspberry Pi 5 on the aircraft. PLACEHOLDER: not exercised in Stage 3.
+# The connection URI must be set for the actual flight-controller link (for example a
+# serial URL) via ASI_AGENT_PX4__CONNECTION_URI; there is deliberately no default here.
+[px4]
+connection_uri = "serial:///dev/ttyAMA0:921600"
+
+[logging]
+level = "INFO"
+format = "json"
+
+[display]
+mode = "off"

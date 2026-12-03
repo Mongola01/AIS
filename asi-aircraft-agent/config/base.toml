@@ -1,0 +1,61 @@
+# Base configuration shared by every environment. Environment files override it.
+# Environment variables ASI_AGENT_* override both (nested keys use "__").
+aircraft_id = "ASI-SIM-01"
+
+[px4]
+# MAVSDK connection URL. PX4 SIH sends its onboard/API MAVLink stream to this local UDP
+# port (verified on PX4 v1.16.2; see docs/sih-telemetry-inventory.md). QGroundControl uses
+# a different port, so the agent and QGC can run side by side.
+connection_uri = "udpin://0.0.0.0:14540"
+connect_attempt_timeout_s = 3.0
+retry_backoff_s = 1.0
+event_queue_size = 10000
+
+[px4.stream_rates]
+# Requested reporting rates (Hz). Verified to be honoured by PX4 SIH.
+position = 5.0
+attitude_euler = 10.0
+velocity_ned = 5.0
+gps_info = 1.0
+battery = 1.0
+
+[telemetry]
+sampler_interval_s = 1.0
+stale_factor = 2.5
+
+[telemetry.expected_rate_hz]
+# Conservative lower bounds from the SIH inventory. A stream is STALE after
+# stale_factor x max(expected period, observed period). 0 disables time-based staleness.
+position = 5.0
+heading = 5.0
+altitude = 2.0
+attitude_euler = 10.0
+velocity_ned = 5.0
+gps_info = 1.0
+battery = 1.0
+armed = 1.0
+flight_mode = 1.0
+landed_state = 1.0
+in_air = 1.0
+health = 1.0
+health_all_ok = 1.0
+
+[link]
+connect_confirm_s = 0.5
+disconnect_confirm_s = 1.0
+data_silence_s = 5.0
+tick_s = 0.2
+
+[status]
+battery_low_pct = 25.0
+battery_critical_pct = 10.0
+
+[logging]
+level = "INFO"
+format = "console"
+
+[recording]
+enabled = false
+
+[display]
+mode = "table"

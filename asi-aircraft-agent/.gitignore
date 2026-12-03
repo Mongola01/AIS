@@ -1,0 +1,16 @@
+.env
+*.db
+*.sqlite*
+logs/
+recordings/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.ruff_cache/
