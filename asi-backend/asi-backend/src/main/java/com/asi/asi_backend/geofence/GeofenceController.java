@@ -40,7 +40,7 @@ public class GeofenceController {
 	@GetMapping
 	@Operation(summary = "List active geofences")
 	public List<Map<String, Object>> list() {
-		return jdbc.query("SELECT id, name, fence_type, shape, geometry_json, max_altitude_m, authoritative, source_authority, source_version FROM geofences WHERE active = TRUE ORDER BY id LIMIT 500",
+		return jdbc.query("SELECT id, name, fence_type, shape, geometry_json, max_altitude_m, authoritative, source_authority, source_version FROM geofences WHERE active = TRUE ORDER BY authoritative DESC, id LIMIT 500",
 			(rs, row) -> {
 				try {
 					Map<String, Object> geometry = mapper.readValue(rs.getString("geometry_json"), mapper.getTypeFactory().constructMapType(Map.class, String.class, Object.class));
@@ -66,13 +66,15 @@ public class GeofenceController {
 		try { request.validateGeometry(); } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST); }
 		String geometry = serializeGeometry(request);
 		try {
-			int count = jdbc.update("UPDATE geofences SET name=?, fence_type=?, shape=?, geometry_json=?, max_altitude_m=?, source_authority=?, source_version=?, authoritative=TRUE, active=TRUE WHERE id=?",
-				request.name(), request.type(), request.shape(), geometry, request.maxAltM(), request.sourceAuthority(), request.sourceVersion(), id);
-			if (count == 0) jdbc.update("INSERT INTO geofences (id,name,fence_type,shape,geometry_json,max_altitude_m,source_authority,source_version,authoritative,active) VALUES (?,?,?,?,?,?,?,?,TRUE,TRUE)",
-				id, request.name(), request.type(), request.shape(), geometry, request.maxAltM(), request.sourceAuthority(), request.sourceVersion());
+			// Airspace zones written by a geofence manager are authoritative; reference zones never are.
+			boolean authoritative = !request.isReference();
+			int count = jdbc.update("UPDATE geofences SET name=?, fence_type=?, shape=?, geometry_json=?, max_altitude_m=?, source_authority=?, source_version=?, authoritative=?, active=TRUE WHERE id=?",
+				request.name(), request.type(), request.shape(), geometry, request.maxAltM(), request.sourceAuthority(), request.sourceVersion(), authoritative, id);
+			if (count == 0) jdbc.update("INSERT INTO geofences (id,name,fence_type,shape,geometry_json,max_altitude_m,source_authority,source_version,authoritative,active) VALUES (?,?,?,?,?,?,?,?,?,TRUE)",
+				id, request.name(), request.type(), request.shape(), geometry, request.maxAltM(), request.sourceAuthority(), request.sourceVersion(), authoritative);
 		} catch (DuplicateKeyException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT); }
 		audit(jwt, servletRequest, id, "geofence.upserted");
-		return Map.of("id", id, "name", request.name(), "type", request.type(), "shape", request.shape(), "maxAltM", request.maxAltM(), "authoritative", true);
+		return Map.of("id", id, "name", request.name(), "type", request.type(), "shape", request.shape(), "maxAltM", request.maxAltM(), "authoritative", !request.isReference());
 	}
 
 	@DeleteMapping("/{id}")

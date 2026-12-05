@@ -34,6 +34,18 @@ describe('advisory route and geofence analysis', () => {
     expect(aboveLimit.findings.some((finding) => finding.type === 'altitude-limit')).toBe(true);
   });
 
+  it('ignores reference boundaries (e.g. Malawi districts): they neither flag nor authorise a route', () => {
+    const district = fence({ id: 'mw-mw206', name: 'Lilongwe District', type: 'reference', authoritative: false, maxAltM: 0 });
+    const crossing = [point('a', 0, -0.02), point('b', 0, 0.02)];
+    const onlyReference = analyzeRouteGeofences(crossing, [district]);
+    expect(onlyReference.findings).toEqual([]);
+    expect(onlyReference.status).toBe('unknown');
+    const authorized = fence({ id: 'auth', type: 'authorized', points: [{ lat: -0.05, lng: -0.05 }, { lat: -0.05, lng: 0.05 }, { lat: 0.05, lng: 0.05 }, { lat: 0.05, lng: -0.05 }] });
+    const withAirspace = analyzeRouteGeofences(crossing, [authorized, district]);
+    expect(withAirspace.status).toBe('known');
+    expect(withAirspace.findings.some((finding) => finding.geofenceId === 'mw-mw206')).toBe(false);
+  });
+
   it('ignores inactive shapes and marks an empty or unavailable dataset unknown', () => {
     expect(analyzeRouteGeofences([point('a', 0, 0), point('b', 0, 0.001)], [fence({ active: false })]).status).toBe('unknown');
     expect(analyzeRouteGeofences([point('a', 0, 0), point('b', 0, 0.001)], []).status).toBe('unknown');

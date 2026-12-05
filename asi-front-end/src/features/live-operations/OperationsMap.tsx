@@ -8,6 +8,7 @@ import { toRuns } from './offlineSync';
 import { MapUtilities } from '../mission-planning/MapUtilities';
 import { analyzeRouteGeofences } from '../mission-planning/geofenceAnalysis';
 import { aircraftStatus, ago, type LinkStatus } from '../../utils/status';
+import { geofenceLabel, geofenceStyle } from '../../utils/geofenceStyle';
 
 /** Marker colour AND glyph change with status: hollow triangle = not current, so state never relies on colour alone. */
 function aircraftIcon(heading: number, selected: boolean, status: LinkStatus) {
@@ -97,14 +98,8 @@ export function OperationsMap({ aircraft, selectedAircraftId, onSelectAircraft, 
         <CenterSelected aircraft={selectedAircraft} request={centerRequest} />
         {!hasSelectedFix && missionBounds.length > 1 ? <FitMission points={missionBounds} request={missionFitRequest} /> : null}
         {showGeofences && geofences.map((zone) => {
-          const restricted = zone.type === 'restricted';
-          const style = {
-            color: restricted ? '#c4314b' : '#1f8a4c',
-            weight: zone.authoritative ? 2 : 1,
-            dashArray: zone.authoritative ? undefined : '6 5',
-            fillOpacity: 0.1,
-          };
-          const label = `${zone.name} · ${zone.type.toUpperCase()} · ${zone.authoritative ? 'AUTHORITATIVE' : 'NON-AUTHORITATIVE'} · ${zone.sourceAuthority} ${zone.sourceVersion}`;
+          const style = geofenceStyle(zone);
+          const label = geofenceLabel(zone);
           if (zone.shape === 'circle' && zone.center && zone.radiusM != null) {
             return <Circle key={zone.id} center={zone.center} radius={zone.radiusM} pathOptions={style}><Tooltip sticky>{label}</Tooltip></Circle>;
           }
@@ -168,6 +163,7 @@ export function OperationsMap({ aircraft, selectedAircraftId, onSelectAircraft, 
         <span><i className="legend-zone" /> Authoritative zone</span>
         <span><i className="legend-zone legend-unverified" /> Non-authoritative zone</span>
         <span><i className="legend-zone legend-restricted" /> Restricted zone</span>
+        <span><i className="legend-zone legend-reference" /> District boundary (reference)</span>
       </div>
       {tileErr ? <div className="map-warn" role="status">Some map tiles failed to load. Aircraft tracking remains available.</div> : null}
       <div className="map-badge">Backend data · Not for navigation</div>

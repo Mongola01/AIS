@@ -5,6 +5,7 @@
 #   ./run-system.sh                      everything
 #   ./run-system.sh --no-sim             backend + console only (no PX4, no agent)
 #   ./run-system.sh --execute-commands   everything, and let the agent carry out signed commands on the SIMULATOR
+#   ./run-system.sh --seed-malawi        also load the Malawi district reference boundaries (map context, not airspace)
 #
 # Ctrl+C stops everything this script started. A PX4 container that was already running is reused and left running.
 # Prerequisites: PostgreSQL reachable at ASI_DB_URL (default localhost:5432/asi), asi-backend/asi-backend/.env with
@@ -21,12 +22,14 @@ PX4_IMAGE="${ASI_PX4_IMAGE:-px4io/px4-sitl:latest}"
 PX4_CONTAINER="${ASI_PX4_CONTAINER:-asi-px4-sih-test}"
 SIM=true
 EXECUTE=false
+SEED_MALAWI=false
 for arg in "$@"; do
   case "$arg" in
     --no-sim) SIM=false ;;
     --execute-commands) EXECUTE=true ;;
+    --seed-malawi) SEED_MALAWI=true ;;
     --with-agent) ;;   # kept for compatibility: the agent now starts by default
-    -h|--help) sed -n 2,13p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,14p "$0"; exit 0 ;;
     *) echo "Unknown option: $arg (see --help)" >&2; exit 2 ;;
   esac
 done
@@ -73,7 +76,7 @@ if $SIM; then
     echo "Starting PX4 SIH ($PX4_IMAGE, container $PX4_CONTAINER)…"
     docker rm -f "$PX4_CONTAINER" >/dev/null 2>&1 || true
     # A stopped --rm container is removed asynchronously; wait until the name is free.
-    for _ in $(seq 1 30); do docker inspect "$PX4_CONTAINER" >/dev/null 2>&1 || break; sleep 1; done
+    for _ in $(seq 1 60); do docker inspect "$PX4_CONTAINER" >/dev/null 2>&1 || break; sleep 1; done
     # Host networking: PX4 sends its onboard MAVLink stream to UDP 14540, where the agent listens.
     docker run -dit --rm --name "$PX4_CONTAINER" --network host -e PX4_SIM_MODEL=sihsim_quadx "$PX4_IMAGE" >/dev/null
     STARTED_PX4=true
@@ -93,6 +96,12 @@ echo "Starting backend (log: $LOGS/backend.log)…"
   > "$LOGS/backend.log" 2>&1 &
 PIDS+=($!)
 wait_for http://127.0.0.1:8080/api/v1/health Backend 240
+
+if $SEED_MALAWI; then
+  echo "Loading Malawi district reference boundaries (log: $LOGS/seed-malawi.log)…"
+  python3 "$BACKEND/scripts/geofences/seed_malawi_districts.py" > "$LOGS/seed-malawi.log" 2>&1 \
+    && echo "  $(tail -1 "$LOGS/seed-malawi.log" | cut -c1-60)…" || echo "  Seeding failed; see $LOGS/seed-malawi.log (the system keeps running)." >&2
+fi
 
 # 3. Console ---------------------------------------------------------------------------------------------------
 echo "Starting console (log: $LOGS/frontend.log)…"

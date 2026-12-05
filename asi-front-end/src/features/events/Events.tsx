@@ -113,6 +113,7 @@ const AUDIT_LABEL: Record<string, string> = {
   'authentication.login': 'Sign-in', 'mission.draft.created': 'Mission draft created', 'mission.draft.updated': 'Mission draft updated',
   'mission.assigned': 'Mission assigned to aircraft', 'mission.cancelled': 'Mission cancelled', 'command.queued': 'Command queued',
   'report.exported': 'Report exported', 'rf.detection.reviewed': 'RF detection reviewed',
+  'geofence.upserted': 'Geofence saved', 'geofence.deactivated': 'Geofence deactivated',
 };
 const auditLabel = (type: string) => AUDIT_LABEL[type] ?? type.replaceAll('.', ' ').replaceAll('_', ' ');
 const OUTCOME = {

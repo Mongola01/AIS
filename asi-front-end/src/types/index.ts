@@ -14,7 +14,7 @@ export interface MissionParams {
 export type MissionStatus = 'draft' | 'validating' | 'ready' | 'submitted' | 'completed' | 'aborted';
 
 export interface Geofence {
-  id: string; name: string; type: 'authorized' | 'restricted';
+  id: string; name: string; type: 'authorized' | 'restricted' | 'reference';
   shape: 'polygon' | 'circle'; points: LatLng[];
   center?: LatLng; radiusM?: number; maxAltM: number;
 }

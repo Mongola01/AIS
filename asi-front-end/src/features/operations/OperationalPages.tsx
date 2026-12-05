@@ -10,11 +10,12 @@ import { ConfirmDialog } from '../../components/modals/ConfirmDialog';
 import { Alert, DemoLabel, EmptyState, Loading, PageHeader, Panel, StatusBadge } from '../../components/ui';
 import { aircraftStatus, ago, formatAge, streamStatus, utc, type Tone } from '../../utils/status';
 import { useNow } from '../../utils/useNow';
+import { GEOFENCE_TYPE_LABEL } from '../../utils/geofenceStyle';
 
 /* ------------------------------------------------------------------ Geofences */
 
 type FieldErrors = Partial<Record<'id' | 'name' | 'maxAltM' | 'sourceAuthority' | 'sourceVersion' | 'points' | 'centerLat' | 'centerLng' | 'radiusM', string>>;
-const EMPTY_FORM = { id: '', name: '', type: 'authorized' as 'authorized' | 'restricted', shape: 'polygon' as 'polygon' | 'circle', pointsText: '',
+const EMPTY_FORM = { id: '', name: '', type: 'authorized' as GeofenceResponse['type'], shape: 'polygon' as 'polygon' | 'circle', pointsText: '',
   centerLat: '', centerLng: '', radiusM: '500', maxAltM: '120', sourceAuthority: '', sourceVersion: '' };
 
 function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: React.ReactNode }) {
@@ -75,6 +76,9 @@ export function Geofences() {
   const [toDelete, setToDelete] = useState<GeofenceResponse | null>(null);
   const [deleting, setDeleting] = useState(false);
   const canManage = hasPermission(role, 'geofence:manage');
+  // Reference zones (e.g. Malawi districts) are map context only; they are listed apart from airspace zones.
+  const airspace = zones.filter((zone) => zone.type !== 'reference');
+  const reference = zones.filter((zone) => zone.type === 'reference');
   const set = <K extends keyof typeof EMPTY_FORM>(key: K, value: typeof EMPTY_FORM[K]) => { setForm((f) => ({ ...f, [key]: value })); setErrors((e) => ({ ...e, [key === 'pointsText' ? 'points' : key]: undefined })); };
 
   const loadZones = useCallback(async () => {
@@ -123,7 +127,9 @@ export function Geofences() {
     setSaving(true); setSaveResult(null);
     try {
       await api.upsertGeofence(form.id.trim(), payload, token);
-      setSaveResult({ tone: 'ok', text: `"${payload.name}" was saved by the backend and is now used for validation.` });
+      setSaveResult({ tone: 'ok', text: payload.type === 'reference'
+        ? `"${payload.name}" was saved by the backend as a reference boundary. It is shown on maps only and is not used for validation.`
+        : `"${payload.name}" was saved by the backend and is now used for validation.` });
       setEditing(form.id.trim());
       await loadZones();
       void reloadShared(token);
@@ -137,18 +143,18 @@ export function Geofences() {
   return <div className="page">
     <PageHeader title="Airspace & geofences" description="Authorised and restricted zones the backend uses to validate every mission route."
       actions={<button type="button" className="btn" onClick={() => { void loadZones(); }} disabled={loading}><RefreshCw size={16} aria-hidden />{loading ? 'Loading…' : 'Refresh'}</button>} />
-    {canManage ? <Alert tone="warn" title="Zones saved here are authoritative.">They decide whether missions pass validation. Enter only verified boundaries, with the issuing authority and version.</Alert> : null}
+    {canManage ? <Alert tone="warn" title="Authorised and restricted zones saved here are authoritative.">They decide whether missions pass validation. Enter only verified boundaries, with the issuing authority and version. Reference boundaries are shown on maps only.</Alert> : null}
     {error ? <Alert tone="crit" live="assertive" title="Geofences could not be loaded.">{error}</Alert> : null}
     <div className={canManage ? 'split' : undefined}>
-      <Panel title={`Active zones (${zones.length})`} description={loadedAt ? `Loaded ${utc(loadedAt)}` : undefined} flush>
-        {loading && !loadedAt ? <div className="panel-body"><Loading /></div> : !zones.length ? <div className="panel-body">
+      <Panel title={`Airspace zones (${airspace.length})`} description={loadedAt ? `Loaded ${utc(loadedAt)}` : undefined} flush>
+        {loading && !loadedAt ? <div className="panel-body"><Loading /></div> : !airspace.length ? <div className="panel-body">
           <EmptyState compact icon={ShieldAlert} title="No active geofences">Without zones, route checks cannot confirm a mission stays in authorised airspace. Unknown airspace is not clear airspace.</EmptyState></div>
           : <div className="table-wrap"><table className="data">
             <caption className="sr-only">Active geofences</caption>
             <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Shape</th><th scope="col" className="num">Ceiling</th><th scope="col">Source</th>{canManage ? <th scope="col"><span className="sr-only">Actions</span></th> : null}</tr></thead>
-            <tbody>{zones.map((zone) => <tr key={zone.id} className={editing === zone.id ? 'selected' : undefined}>
+            <tbody>{airspace.map((zone) => <tr key={zone.id} className={editing === zone.id ? 'selected' : undefined}>
               <th scope="row">{zone.name}<div className="muted small mono">{zone.id}</div></th>
-              <td><StatusBadge tone={zone.type === 'restricted' ? 'crit' : 'ok'} label={zone.type === 'restricted' ? 'Restricted' : 'Authorised'} /></td>
+              <td><StatusBadge tone={zone.type === 'restricted' ? 'crit' : 'ok'} label={GEOFENCE_TYPE_LABEL[zone.type]} /></td>
               <td>{zone.shape === 'circle' ? `Circle, ${zone.radiusM} m` : `Polygon, ${zone.points?.length ?? 0} points`}</td>
               <td className="num">{zone.maxAltM} m</td>
               <td>{zone.sourceAuthority} {zone.sourceVersion}{zone.authoritative ? '' : <> · <StatusBadge tone="warn" label="Non-authoritative" /></>}</td>
@@ -166,7 +172,7 @@ export function Geofences() {
             <input {...inputProps('id')} maxLength={64} className="mono" value={form.id} onChange={(e) => set('id', e.target.value)} /></Field>
           <Field id="gf-name" label="Name" error={errors.name}><input {...inputProps('name')} maxLength={120} value={form.name} onChange={(e) => set('name', e.target.value)} /></Field>
           <div className="grid2">
-            <div className="field"><label htmlFor="gf-type">Type</label><select id="gf-type" value={form.type} onChange={(e) => set('type', e.target.value as typeof form.type)}><option value="authorized">Authorised</option><option value="restricted">Restricted</option></select></div>
+            <div className="field"><label htmlFor="gf-type">Type</label><select id="gf-type" value={form.type} onChange={(e) => set('type', e.target.value as typeof form.type)}><option value="authorized">Authorised</option><option value="restricted">Restricted</option><option value="reference">Reference (map context only)</option></select></div>
             <div className="field"><label htmlFor="gf-shape">Shape</label><select id="gf-shape" value={form.shape} onChange={(e) => set('shape', e.target.value as typeof form.shape)}><option value="polygon">Polygon</option><option value="circle">Circle</option></select></div>
           </div>
           {form.shape === 'polygon' ? <Field id="gf-points" label="Boundary points" error={errors.points} hint="One point per line: latitude, longitude (decimal degrees, WGS 84).">
@@ -189,11 +195,28 @@ export function Geofences() {
         </form>
       </Panel> : null}
     </div>
+    {reference.length ? <Panel title={`Reference boundaries (${reference.length})`} flush
+      description="Administrative boundaries shown on maps for orientation. They are not airspace: they never authorise or restrict a mission.">
+      <details className="panel-body reference-zones">
+        <summary>Show {reference.length} reference boundaries · {[...new Set(reference.map((zone) => `${zone.sourceAuthority} ${zone.sourceVersion}`))].join('; ')}</summary>
+        <div className="table-wrap"><table className="data">
+          <caption className="sr-only">Reference boundaries</caption>
+          <thead><tr><th scope="col">Name</th><th scope="col">Shape</th><th scope="col">Source</th>{canManage ? <th scope="col"><span className="sr-only">Actions</span></th> : null}</tr></thead>
+          <tbody>{reference.map((zone) => <tr key={zone.id} className={editing === zone.id ? 'selected' : undefined}>
+            <th scope="row">{zone.name}<div className="muted small mono">{zone.id}</div></th>
+            <td>{zone.shape === 'circle' ? `Circle, ${zone.radiusM} m` : `Polygon, ${zone.points?.length ?? 0} points`}</td>
+            <td>{zone.sourceAuthority} {zone.sourceVersion}</td>
+            {canManage ? <td className="row-action"><div className="button-row" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn small" onClick={() => editZone(zone)} aria-label={`Edit ${zone.name}`}>Edit</button>
+              <button type="button" className="btn small danger" onClick={() => setToDelete(zone)} aria-label={`Deactivate ${zone.name}`}>Deactivate</button></div></td> : null}
+          </tr>)}</tbody></table></div>
+      </details>
+    </Panel> : null}
     {!canManage ? <p className="muted small">Your role can view zones but not change them.</p> : null}
     <ConfirmDialog open={!!toDelete} tone="crit" busy={deleting} title={`Deactivate "${toDelete?.name ?? ''}"?`}
-      body="Missions validated after this will no longer be checked against this zone."
-      target={toDelete ? [['Zone', toDelete.id], ['Type', toDelete.type === 'restricted' ? 'Restricted' : 'Authorised'], ['Source', `${toDelete.sourceAuthority} ${toDelete.sourceVersion}`]] : []}
-      consequences={toDelete?.type === 'restricted' ? ['Routes through this restricted area will stop being flagged.'] : ['Routes may fail validation if they relied on this authorised area.']}
+      body={toDelete?.type === 'reference' ? 'The boundary will no longer be drawn on maps. Mission validation is not affected.' : 'Missions validated after this will no longer be checked against this zone.'}
+      target={toDelete ? [['Zone', toDelete.id], ['Type', GEOFENCE_TYPE_LABEL[toDelete.type]], ['Source', `${toDelete.sourceAuthority} ${toDelete.sourceVersion}`]] : []}
+      consequences={toDelete?.type === 'reference' ? ['Operators lose this boundary as map context.'] : toDelete?.type === 'restricted' ? ['Routes through this restricted area will stop being flagged.'] : ['Routes may fail validation if they relied on this authorised area.']}
       requireAck ackLabel="I have confirmed this zone should no longer apply." confirmLabel="Deactivate zone"
       onCancel={() => setToDelete(null)} onConfirm={() => { void removeZone(); }} />
   </div>;

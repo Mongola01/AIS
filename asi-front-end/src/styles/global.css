@@ -482,6 +482,7 @@ abbr[title] { text-decoration: underline dotted; cursor: help; }
 .ops-map-legend .legend-zone { height: 10px; border: 2px solid #1f8a4c; background: rgba(31,138,76,.12); }
 .ops-map-legend .legend-unverified { border-style: dashed; }
 .ops-map-legend .legend-restricted { border-color: #c4314b; background: rgba(196,49,75,.12); }
+.ops-map-legend .legend-reference { border: 2px dashed #6f4aa8; background: transparent; }
 .ops-layer-tools { position: absolute; top: var(--s3); left: 56px; z-index: var(--z-map-ui); display: flex; flex-wrap: wrap; gap: var(--s1); max-width: calc(100% - 320px); }
 .ops-layer-tools button { min-height: var(--control-h-sm); padding: 0 var(--s2); border-radius: var(--r); border: 1px solid var(--border-strong); background: var(--surface); cursor: pointer; font-size: var(--fs-xs); color: var(--text-2); box-shadow: var(--shadow-1); }
 .ops-layer-tools button[aria-pressed="true"] { background: var(--primary-subtle); border-color: var(--info-border); color: var(--primary); font-weight: 600; }
@@ -600,3 +601,6 @@ button.link { min-height: 24px; min-width: 24px; display: inline-flex; align-ite
 .section-title { font-size: var(--fs-lg); font-weight: 650; margin: var(--s4) 0 var(--s1); }
 .page > .section-title:first-of-type { margin-top: 0; }
 .field.align-end { align-self: end; }
+
+.reference-zones summary { cursor: pointer; font-weight: 600; padding: var(--s2) 0; }
+.reference-zones[open] summary { margin-bottom: var(--s2); }

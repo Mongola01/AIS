@@ -126,7 +126,7 @@ export interface ValidationResponse {
 export interface GeofenceResponse {
   id: string;
   name: string;
-  type: 'authorized' | 'restricted';
+  type: 'authorized' | 'restricted' | 'reference';
   shape: 'polygon' | 'circle';
   points?: { lat: number; lng: number }[];
   center?: { lat: number; lng: number };
@@ -140,7 +140,7 @@ export interface GeofenceResponse {
 
 export interface GeofenceWriteRequest {
   name: string;
-  type: 'authorized' | 'restricted';
+  type: 'authorized' | 'restricted' | 'reference';
   shape: 'polygon' | 'circle';
   points?: { lat: number; lng: number }[];
   center?: { lat: number; lng: number };

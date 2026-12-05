@@ -23,6 +23,8 @@ bundle, so they must never contain secrets.
 
 ## Running the system
 
+Step-by-step manual testing (mission planning, then live operations): see [TESTING.md](TESTING.md).
+
 ### Prerequisites (once)
 
 | Needed for | Requirement |
@@ -134,6 +136,37 @@ To connect the agent to a local backend, set `ASI_AGENT_BACKEND__ENABLED=true`,
 `ASI_AGENT_BACKEND__BASE_URL=http://127.0.0.1:8080`, `ASI_AGENT_BACKEND__ALLOW_PLAIN_HTTP_LOOPBACK=true`, the
 aircraft ID and device key file in the agent `.env`. The full list and the TLS rules are in
 `asi-aircraft-agent/README.md` ("Stage 4: backend communication").
+
+### Geofence data: Malawi districts (optional)
+
+Malawi's 28 districts and 4 cities are included as **reference boundaries**. The source is the National Statistics
+Office of Malawi / OCHA HDX admin-level-2 dataset (COD-AB v02, valid on 2023-04-05, licence CC BY-IGO). The
+boundaries are drawn on the planning and live maps for orientation. They are **not airspace**: the backend stores
+them as non-authoritative, and mission validation never uses them. Authorised and restricted zones from the
+relevant aviation authority must still be entered under Airspace & Geofences.
+
+```bash
+# Either start everything and load them in one go:
+./run-system.sh --seed-malawi
+# or, with the backend already running (signs in as operator 0, the commander, from the backend .env):
+python3 asi-backend/asi-backend/scripts/geofences/seed_malawi_districts.py            # load or update 41 zones (~1.5 min, rate-limited)
+python3 asi-backend/asi-backend/scripts/geofences/seed_malawi_districts.py --dry-run  # list what would be written
+python3 asi-backend/asi-backend/scripts/geofences/seed_malawi_districts.py --remove   # deactivate them again
+
+# Rebuild the data file from the source dataset (downloads ~64 MB from HDX):
+python3 asi-backend/asi-backend/scripts/geofences/build_malawi_districts.py --download
+```
+
+Simplification: the backend accepts at most 250 points per polygon. Each district is therefore simplified (largest
+tolerance about 560 m, for Mzimba), islands and slivers under 2 km² are dropped, and districts with two large parts
+(for example Likoma's two islands, or Mangochi on both sides of the lake) become two zones. The 32 units become 41
+zones.
+
+### Whole-system screenshots
+
+`asi-front-end/docs/qa/system/` holds screenshots of the whole system working together on the PX4 SIH simulator:
+sign-in, aircraft connected, planning, signing and assignment, takeoff, Hold and Return-to-launch confirmed by the
+aircraft, the audit log, replay and the Malawi boundaries. The same folder holds the script that captured them.
 
 ### Tests
 

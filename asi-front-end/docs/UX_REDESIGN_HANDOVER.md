@@ -286,3 +286,20 @@ against the official gazetted texts by qualified counsel.
 - Spectrum: confirm the spectrum licensing position for RF monitoring and the aircraft data links with MACRA.
 - Aviation: confirm RPAS authorisation requirements with the DCA.
 - Assurance: commission an independent security review and an accessibility audit.
+
+## 15. Malawi reference boundaries and whole-system screenshots (added 2026-12-05)
+
+- **Reference geofence type.** A new geofence type, `reference`, was added. Flyway V9 is a Java migration, because the original type check has a different constraint name on PostgreSQL and on H2.
+  - The backend stores reference zones as non-authoritative, and a database constraint enforces this.
+  - Mission validation and the console's advisory route analysis both ignore them.
+  - Maps draw them as purple dashed outlines labelled "REFERENCE BOUNDARY (not airspace)".
+  - Airspace & Geofences lists them in a separate, collapsible "Reference boundaries" table.
+  - This is an additive change to the geofence contract, flagged for approval along with the earlier additive permissions.
+- **Malawi data.** The 32 admin-2 units (28 districts and 4 cities) come from the NSO Malawi / OCHA HDX dataset (COD-AB v02, valid on 2023-04-05, CC BY-IGO). They are simplified to the backend's 250-point limit, giving 41 zones.
+  - Load them with `scripts/geofences/seed_malawi_districts.py` or `./run-system.sh --seed-malawi`.
+  - Rebuild the data file with `build_malawi_districts.py`.
+  - They are context only. Real authorised and restricted airspace must come from the aviation authority.
+- **Whole-system screenshots.** `docs/qa/system/` holds 24 screenshots from one simulation run: console, backend, agent and PX4 SIH. They cover planning → signed mission → assignment → airborne → Hold and Return-to-launch, each confirmed by the aircraft → audit → replay.
+  - The folder also holds the capture script and its log.
+  - Simulator only: no hardware was tested.
+- **Fix found by this run.** Validating a route-only draft previously sent an incomplete payload to the backend. The planner now stops first and names the missing parts; a test covers this.

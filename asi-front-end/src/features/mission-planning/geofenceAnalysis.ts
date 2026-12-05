@@ -101,7 +101,8 @@ function altitudeExceedsInside(start: Waypoint, end: Waypoint, zone: GeofenceRes
 export function analyzeRouteGeofences(waypoints: Waypoint[], geofences: GeofenceResponse[] | null, loadError = false): GeofenceRouteAnalysis {
   if (loadError || geofences === null) return { status: 'unknown', findings: [], message: 'Backend geofence data is unavailable. Airspace status is unknown; missing data does not mean clear airspace.' };
   if (waypoints.some((point) => !isValidLatLng(point))) return { status: 'incomplete', findings: [], message: 'Route coordinates are incomplete or invalid; boundary analysis is unavailable.' };
-  const active = geofences.filter((zone) => zone.active !== false);
+  // Reference zones (administrative boundaries) are map context only and never take part in airspace analysis.
+  const active = geofences.filter((zone) => zone.active !== false && zone.type !== 'reference');
   if (!active.length) return { status: 'unknown', findings: [], message: 'No active backend geofences are available. Airspace status is unknown; missing data does not mean clear airspace.' };
   const invalid = active.filter((zone) => !geometryValid(zone));
   const complete = active.filter(geometryValid);

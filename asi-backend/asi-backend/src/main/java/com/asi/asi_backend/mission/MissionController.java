@@ -146,7 +146,7 @@ public class MissionController {
 				MissionDraftRequest draft = objectMapper.readValue(payload, MissionDraftRequest.class);
 				Map<String, Object> result = evaluate(draft);
 				if (!Boolean.TRUE.equals(result.get("valid"))) throw new ResponseStatusException(HttpStatus.CONFLICT);
-				String sourceVersions = jdbc.query("SELECT source_authority || ':' || source_version FROM geofences WHERE active=TRUE AND authoritative=TRUE ORDER BY source_authority, id",
+				String sourceVersions = jdbc.query("SELECT source_authority || ':' || source_version FROM geofences WHERE active=TRUE AND authoritative=TRUE AND fence_type IN ('authorized','restricted') ORDER BY source_authority, id",
 					(r, row) -> r.getString(1)).stream().distinct().collect(java.util.stream.Collectors.joining("\n"));
 				String fenceVersion = sha256(sourceVersions);
 				MissionSigningService.SignedManifest signed = signingService.sign(id.toString(), payload, fenceVersion);
@@ -278,7 +278,7 @@ public class MissionController {
 		for (MissionDraftRequest.Waypoint wp : draft.waypoints()) if (!(wp.rfStartMHz() < wp.rfEndMHz())) configFailures.add(wp.id());
 		checks.add(check("config", "Mission configuration", configFailures.isEmpty() ? "passed" : "failed",
 			configFailures.isEmpty() ? "Route, survey area, and RF bands are complete." : "A route, polygon, or increasing RF band is required.", configFailures.stream().distinct().toList()));
-		List<Fence> fences = jdbc.query("SELECT fence_type, shape, geometry_json, max_altitude_m FROM geofences WHERE active=TRUE AND authoritative=TRUE ORDER BY id LIMIT 51",
+		List<Fence> fences = jdbc.query("SELECT fence_type, shape, geometry_json, max_altitude_m FROM geofences WHERE active=TRUE AND authoritative=TRUE AND fence_type IN ('authorized','restricted') ORDER BY id LIMIT 51",
 			(rs, row) -> new Fence(rs.getString("fence_type"), rs.getString("shape"), readGeometry(rs.getString("geometry_json")), rs.getDouble("max_altitude_m")));
 		List<Fence> authorized = fences.stream().filter(f -> f.type().equals("authorized")).toList();
 		List<Fence> restricted = fences.stream().filter(f -> f.type().equals("restricted")).toList();

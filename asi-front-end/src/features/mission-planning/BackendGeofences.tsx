@@ -4,6 +4,7 @@ import { Circle, Polygon, Tooltip } from 'react-leaflet';
 import { useAuthStore } from '../../store/authStore';
 import { useOperationsStore } from '../../store/operationsStore';
 import { analyzeRouteGeofences } from './geofenceAnalysis';
+import { geofenceLabel, geofenceStyle } from '../../utils/geofenceStyle';
 
 export function BackendGeofences() {
   const token = useAuthStore((s) => s.accessToken);
@@ -15,10 +16,8 @@ export function BackendGeofences() {
 
   return <>
     {zones.map((zone) => {
-      const restricted = zone.type === 'restricted';
-      const style = { color: restricted ? '#c4314b' : '#1f8a4c', weight: zone.authoritative ? 2.5 : 1.5,
-        dashArray: zone.authoritative ? undefined : '6 5', fillOpacity: 0.12 };
-      const label = `${zone.name} · ${zone.type.toUpperCase()} · ${zone.authoritative ? 'AUTHORITATIVE' : 'NON-AUTHORITATIVE'} · ${zone.sourceAuthority} ${zone.sourceVersion}`;
+      const style = geofenceStyle(zone, 1.25);
+      const label = geofenceLabel(zone);
       if (zone.shape === 'circle' && zone.center && zone.radiusM != null) return <Circle key={zone.id} center={zone.center} radius={zone.radiusM} pathOptions={style}><Tooltip sticky>{label}</Tooltip></Circle>;
       if (zone.shape === 'polygon' && zone.points?.length) return <Polygon key={zone.id} positions={zone.points} pathOptions={style}><Tooltip sticky>{label}</Tooltip></Polygon>;
       return null;
