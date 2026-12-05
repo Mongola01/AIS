@@ -1,13 +1,11 @@
 package com.asi.asi_backend.api;
 
 import java.io.IOException;
-import java.util.Iterator;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.filter.OncePerRequestFilter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -17,16 +15,15 @@ import jakarta.servlet.http.HttpServletResponse;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 3)
 public class SensitiveRequestRateLimitFilter extends OncePerRequestFilter {
-	private static final int MAX_BUCKETS = 5_000;
-	private static final long WINDOW_MILLIS = 60_000;
-	private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+	private final JdbcTemplate jdbc;
+	public SensitiveRequestRateLimitFilter(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
 		int limit = limit(request);
 		if (limit == 0) { chain.doFilter(request, response); return; }
 		String key = request.getRemoteAddr() + ":" + operation(request);
-		if (!allow(key, limit, System.currentTimeMillis())) {
+		if (!allow(key, operation(request), limit)) {
 			response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value()); response.setContentType("application/json");
 			response.getWriter().write("{\"error\":\"too_many_requests\"}"); return;
 		}
@@ -50,17 +47,8 @@ public class SensitiveRequestRateLimitFilter extends OncePerRequestFilter {
 		return "command-write";
 	}
 
-	synchronized boolean allow(String key, int limit, long now) {
-		Iterator<Map.Entry<String, Bucket>> iterator = buckets.entrySet().iterator();
-		while (iterator.hasNext()) if (now - iterator.next().getValue().startedAt() >= WINDOW_MILLIS) iterator.remove();
-		Bucket bucket = buckets.get(key);
-		if (bucket == null) {
-			if (buckets.size() >= MAX_BUCKETS) return false;
-			buckets.put(key, new Bucket(now, 1)); return true;
-		}
-		if (bucket.count() >= limit) return false;
-		buckets.put(key, new Bucket(bucket.startedAt(), bucket.count() + 1)); return true;
+	boolean allow(String key, String operation, int limit) {
+		int changed = jdbc.update("INSERT INTO api_rate_limits (bucket_key,operation,window_start,request_count) VALUES (?,?,date_trunc('minute',CURRENT_TIMESTAMP),1) ON CONFLICT (bucket_key,operation) DO UPDATE SET request_count=CASE WHEN api_rate_limits.window_start < date_trunc('minute',CURRENT_TIMESTAMP) THEN 1 ELSE api_rate_limits.request_count+1 END,window_start=date_trunc('minute',CURRENT_TIMESTAMP) WHERE api_rate_limits.window_start < date_trunc('minute',CURRENT_TIMESTAMP) OR api_rate_limits.request_count < ?", key, operation, limit);
+		return changed == 1;
 	}
-
-	private record Bucket(long startedAt, int count) { }
 }

@@ -40,14 +40,19 @@ public class GeofenceController {
 	@GetMapping
 	@Operation(summary = "List active geofences")
 	public List<Map<String, Object>> list() {
-		return jdbc.query("SELECT id, name, fence_type, shape, geometry_json, max_altitude_m FROM geofences WHERE active = TRUE ORDER BY id LIMIT 500",
+		return jdbc.query("SELECT id, name, fence_type, shape, geometry_json, max_altitude_m, authoritative, source_authority, source_version FROM geofences WHERE active = TRUE ORDER BY authoritative DESC, id LIMIT 500",
 			(rs, row) -> {
 				try {
 					Map<String, Object> geometry = mapper.readValue(rs.getString("geometry_json"), mapper.getTypeFactory().constructMapType(Map.class, String.class, Object.class));
 					Map<String, Object> result = new java.util.HashMap<>(geometry);
 					result.put("id", rs.getString("id")); result.put("name", rs.getString("name"));
 					result.put("type", rs.getString("fence_type")); result.put("shape", rs.getString("shape"));
-					result.put("maxAltM", rs.getDouble("max_altitude_m")); return Map.copyOf(result);
+					result.put("maxAltM", rs.getDouble("max_altitude_m"));
+					result.put("authoritative", rs.getBoolean("authoritative"));
+					result.put("active", true);
+					result.put("sourceAuthority", rs.getString("source_authority"));
+					result.put("sourceVersion", rs.getString("source_version"));
+					return Map.copyOf(result);
 				} catch (JsonProcessingException ex) { throw new IllegalStateException("Stored geofence data is invalid.", ex); }
 			});
 	}
@@ -60,26 +65,24 @@ public class GeofenceController {
 		if (!id.matches("[A-Za-z0-9._-]{1,64}")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		try { request.validateGeometry(); } catch (IllegalArgumentException ex) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST); }
 		String geometry = serializeGeometry(request);
-		Integer authoritative = jdbc.query("SELECT authoritative FROM geofences WHERE id=? FOR UPDATE", rs -> rs.next() ? rs.getInt(1) : null, id);
-		if (Integer.valueOf(1).equals(authoritative)) throw new ResponseStatusException(HttpStatus.CONFLICT);
 		try {
-			int count = jdbc.update("UPDATE geofences SET name=?, fence_type=?, shape=?, geometry_json=?, max_altitude_m=?, source_authority=?, source_version=?, authoritative=FALSE, active=TRUE WHERE id=? AND authoritative=FALSE",
-				request.name(), request.type(), request.shape(), geometry, request.maxAltM(), request.sourceAuthority(), request.sourceVersion(), id);
-			if (count == 0) jdbc.update("INSERT INTO geofences (id,name,fence_type,shape,geometry_json,max_altitude_m,source_authority,source_version,authoritative,active) VALUES (?,?,?,?,?,?,?,?,FALSE,TRUE)",
-				id, request.name(), request.type(), request.shape(), geometry, request.maxAltM(), request.sourceAuthority(), request.sourceVersion());
+			// Airspace zones written by a geofence manager are authoritative; reference zones never are.
+			boolean authoritative = !request.isReference();
+			int count = jdbc.update("UPDATE geofences SET name=?, fence_type=?, shape=?, geometry_json=?, max_altitude_m=?, source_authority=?, source_version=?, authoritative=?, active=TRUE WHERE id=?",
+				request.name(), request.type(), request.shape(), geometry, request.maxAltM(), request.sourceAuthority(), request.sourceVersion(), authoritative, id);
+			if (count == 0) jdbc.update("INSERT INTO geofences (id,name,fence_type,shape,geometry_json,max_altitude_m,source_authority,source_version,authoritative,active) VALUES (?,?,?,?,?,?,?,?,?,TRUE)",
+				id, request.name(), request.type(), request.shape(), geometry, request.maxAltM(), request.sourceAuthority(), request.sourceVersion(), authoritative);
 		} catch (DuplicateKeyException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT); }
 		audit(jwt, servletRequest, id, "geofence.upserted");
-		return Map.of("id", id, "name", request.name(), "type", request.type(), "shape", request.shape(), "maxAltM", request.maxAltM());
+		return Map.of("id", id, "name", request.name(), "type", request.type(), "shape", request.shape(), "maxAltM", request.maxAltM(), "authoritative", !request.isReference());
 	}
 
 	@DeleteMapping("/{id}")
 	@Operation(summary = "Deactivate a geofence")
 	@Transactional
 	public void delete(@PathVariable String id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest servletRequest) {
-		int count = jdbc.update("UPDATE geofences SET active=FALSE WHERE id=? AND active=TRUE AND authoritative=FALSE", id);
+		int count = jdbc.update("UPDATE geofences SET active=FALSE WHERE id=? AND active=TRUE", id);
 		if (count == 0) {
-			Integer exists = jdbc.query("SELECT authoritative FROM geofences WHERE id=?", rs -> rs.next() ? rs.getInt(1) : null, id);
-			if (Integer.valueOf(1).equals(exists)) throw new ResponseStatusException(HttpStatus.CONFLICT);
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
 		audit(jwt, servletRequest, id, "geofence.deactivated");

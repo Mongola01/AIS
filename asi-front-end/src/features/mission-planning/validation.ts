@@ -2,22 +2,20 @@ import type { Geofence, LatLng, MissionParams, ValidationCheck, Waypoint } from 
 import { insideGeofence, isValidLatLng, pathLength, samplePath } from '../../utils/geo';
 
 export const ALTITUDE_CEILING_M = 120;
-export const RTL_RESERVE_PCT = 25;
-export const ENDURANCE_MIN = 22; // demo endurance model, not a real aircraft spec
 export const RF_MIN_MHZ = 100;
 export const RF_MAX_MHZ = 6000;
 
-export interface MissionEstimate { distanceM: number; durationS: number; batteryPct: number; reservePct: number }
+export interface MissionEstimate { distanceM: number; durationS: number | null }
 
 export function estimateMission(wps: Waypoint[]): MissionEstimate {
   const route = wps.map((w) => ({ lat: w.lat, lng: w.lng }));
   const distanceM = pathLength(route);
-  let durationS = wps.reduce((s, w) => s + w.loiter, 0);
-  for (let i = 1; i < wps.length; i++) {
-    durationS += pathLength([route[i - 1], route[i]]) / Math.max(1, wps[i - 1].speed);
+  if (wps.length < 2 || wps.some((w) => !Number.isFinite(w.speed) || w.speed <= 0 || !Number.isFinite(w.loiter) || w.loiter < 0)) {
+    return { distanceM, durationS: null };
   }
-  const batteryPct = (durationS / 60 / ENDURANCE_MIN) * 100;
-  return { distanceM, durationS, batteryPct, reservePct: 100 - batteryPct };
+  let durationS = wps.reduce((s, w) => s + w.loiter, 0);
+  for (let i = 1; i < wps.length; i++) durationS += pathLength([route[i - 1], route[i]]) / wps[i - 1].speed;
+  return { distanceM, durationS };
 }
 const validLL = (lat: number, lng: number): boolean => isValidLatLng({ lat, lng });
 export const wpLabel = (wps: Waypoint[], id: string) => `WP${wps.findIndex((w) => w.id === id) + 1}`;
@@ -67,12 +65,12 @@ export function validateMission(inp: ValidationInput): ValidationCheck[] {
 
   if (wps.length >= 2) {
     const e = estimateMission(wps);
-    add('endurance', 'Battery endurance', e.batteryPct > 100 ? 'failed' : e.batteryPct > 75 ? 'warning' : 'passed',
-      `${e.batteryPct.toFixed(0)}% estimated consumption (demo model).`);
-    add('rtl', 'Return-to-launch reserve', e.reservePct < RTL_RESERVE_PCT ? 'failed' : e.reservePct < RTL_RESERVE_PCT + 5 ? 'warning' : 'passed',
-      `${Math.max(0, e.reservePct).toFixed(0)}% available / minimum ${RTL_RESERVE_PCT}%.`);
+    add('endurance', 'Flight duration estimate', 'warning',
+      e.durationS === null ? 'Unavailable: valid planned speed and loiter values are required.' : 'Route-time estimate only; wind, aircraft performance and operational conditions are not included.');
+    add('rtl', 'Aircraft endurance reserve', 'warning', 'Not evaluated: no verified aircraft-specific endurance profile or reserve policy is configured.');
   } else {
-    add('endurance', 'Battery endurance', 'failed', 'Cannot estimate without a route.');
+    add('endurance', 'Flight duration estimate', 'warning', 'Unavailable until the mission has at least two waypoints.');
+    add('rtl', 'Aircraft endurance reserve', 'warning', 'Not evaluated: no verified aircraft-specific endurance profile or reserve policy is configured.');
   }
   return checks;
 }

@@ -1,0 +1,52 @@
+INVESTIGATION: why scripts/run_failsafe_experiment.sh printed only "Terminated"
+================================================================================
+
+SYMPTOM (first run)
+  Command:  timeout 200 bash scripts/run_failsafe_experiment.sh 2>&1 | tee docs/evidence/failsafe-experiment.txt
+  Output:   "Terminated"   (nothing else; the first line the script prints, "== PX4 ready", never appeared)
+
+OBSERVATION THAT NARROWED IT DOWN
+  The script's first output line comes after a loop that waits for PX4 to log "Ready for takeoff".
+  So the script was stuck in that loop until `timeout` killed it. The later runs that worked had
+  been preceded by `pkill -x px4`; the failing one had not.
+
+HYPOTHESIS
+  A PX4 instance was already running. PX4 allows one instance; a second one exits at once.
+  The script then watches the SECOND instance's log, which can never contain the ready line.
+
+EVIDENCE (reproduced on purpose)
+  1. A second px4 started while one is running prints, then exits:
+         INFO  [px4] PX4 server already running for instance 0
+  2. Script run with a stale instance running, bounded by `timeout 40`:
+         px4 processes before: 0
+         stale instance running: 1, ready line in its log: 1
+         Terminated
+         elapsed: 40 s   script exit status: 124  (124 = killed by timeout)
+         tee captured: [Terminated]
+         cleanup: 0 px4 left
+     -> identical symptom: only "Terminated", exit status 124 at the timeout.
+
+CAUSES CONSIDERED AND RULED OUT
+  * Timeout of the tool call itself ...... no: the kill came from our own `timeout` (status 124).
+  * MAVSDK server crash ................. not applicable: MAVSDK 4.x is an in-process binding,
+                                          there is no separate mavsdk_server process.
+  * Test-fixture cleanup ................ not applicable: the script is not run by pytest.
+  * Resource exhaustion ................. no evidence: agent RSS stayed flat at 50.7 MB, 12 open
+                                          descriptors, 20 tasks over a 240 s soak; PX4 started
+                                          normally in every other run.
+  * PX4 crash ........................... no: the stale instance was healthy ("Ready for takeoff").
+  LIMIT OF THIS CONCLUSION: I cannot prove WHICH leftover px4 process existed during the original
+  failing call (it was gone by the next call). What is proven is that this exact symptom is
+  reproduced by a pre-existing PX4 instance and by nothing else I tested, and that it did not
+  recur once no stale instance existed.
+
+FIX (in Stage 3 scope: scripts and test fixture only)
+  * scripts/run_failsafe_experiment.sh: refuses to start if a px4 process exists (exit 3, clear
+    message, never kills a pre-existing instance), waits at most 60 s, and detects PX4 exiting early.
+  * tests/sitl/px4_process.py: Px4Process.start() raises a clear error if px4 is already running.
+
+VERIFICATION OF THE FIX (stale instance running)
+  == with the fix: exit status 3 after 0 s (3 = refused cleanly; was: 124 after 40 s)
+  == the pre-existing instance was left alone: 1 px4 still running
+  == test fixture with a stale instance -> a px4 process is already running; stop it first (pkill -x px4)
+  stderr: ERROR: a px4 process is already running (pid 571 ). Stop it first: pkill -x px4

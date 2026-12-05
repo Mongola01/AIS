@@ -65,9 +65,13 @@ describe('mission validation & geofence', () => {
     expect(validateMission(input([wp('a', NaN, 33.79), wp('b', -13.921, 33.791)])).find((x) => x.id === 'coords')?.status).toBe('failed');
     expect(hasFailure(validateMission(input([])))).toBe(true);
   });
-  it('fails battery reserve on very long routes', () => {
+  it('does not claim an endurance reserve result without a verified aircraft profile', () => {
+    // Since 27e6260 the reserve is not estimated (no verified endurance profile), so even a
+    // very long route reports "not evaluated" as a warning instead of a guessed pass/fail.
     const c = validateMission(input([wp('a', -13.92, 33.785), wp('b', -13.92, 33.80, { loiter: 900 })]));
-    expect(c.find((x) => x.id === 'rtl')?.status).toBe('failed');
+    const rtl = c.find((x) => x.id === 'rtl');
+    expect(rtl?.status).toBe('warning');
+    expect(rtl?.detail ?? '').toMatch(/Not evaluated/);
   });
 });
 

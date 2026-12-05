@@ -14,7 +14,7 @@ export interface MissionParams {
 export type MissionStatus = 'draft' | 'validating' | 'ready' | 'submitted' | 'completed' | 'aborted';
 
 export interface Geofence {
-  id: string; name: string; type: 'authorized' | 'restricted';
+  id: string; name: string; type: 'authorized' | 'restricted' | 'reference';
   shape: 'polygon' | 'circle'; points: LatLng[];
   center?: LatLng; radiusM?: number; maxAltM: number;
 }
@@ -37,9 +37,11 @@ export interface TelemetryRecord {
 export interface RFDetection {
   id: string; freqMHz: number; dbm: number; lat: number; lng: number; t: number; confidence: number;
   classification: string; status: 'new' | 'reviewed';
+  /** Set by the backend when an operator marks the detection reviewed. */
+  reviewedAt?: string; reviewedBy?: string | null;
 }
 export interface CameraDetection {
-  id: string; label: 'Human' | 'Antenna' | 'Obstacle' | 'Structure' | 'Radio equipment';
+  id: string; label: string;
   confidence: number; lat: number; lng: number; t: number; mission: string;
 }
 export interface MissionEvent { id: number; t: number; level: 'info' | 'ok' | 'warn' | 'crit'; text: string }

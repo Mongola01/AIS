@@ -1,19 +1,27 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import { useAuthStore } from '../../store/authStore';
-import { ROLE_LABEL } from '../../services/permissions';
-import type { Role } from '../../types';
+import { useAuthStore, type SessionEndReason } from '../../store/authStore';
+import { Alert } from '../../components/ui';
 
-function Frame({ children }: { children: React.ReactNode }) {
+const END_MESSAGE: Record<SessionEndReason, { tone: 'info' | 'warn'; title: string; body: string }> = {
+  'signed-out': { tone: 'info', title: 'You have signed out.', body: 'Your session was ended on this device. Sign in again to continue.' },
+  expired: { tone: 'warn', title: 'Your session expired.', body: 'For security, sessions end automatically. Sign in again to resume. Planning drafts saved on this device are kept.' },
+  rejected: { tone: 'warn', title: 'The server ended your session.', body: 'Your sign-in is no longer accepted, for example because it expired or was revoked. Sign in again to continue.' },
+};
+
+function Frame({ children }: { children: ReactNode }) {
+  useEffect(() => { document.title = 'Sign in · ASI-GCS'; }, []);
   return (
-    <div className="auth">
-      <section className="auth-card">
-        <div className="brand"><span className="brand-mark" aria-hidden>◈</span><span><strong>ASI-AIHS</strong><small>GROUND CONTROL</small></span></div>
-        <p className="banner warn">SIMULATED authentication. No credentials are verified, stored or sent anywhere. Not a security control.</p>
-        {children}
-        <p className="muted small">University of Malawi · Collaborative Research Team · Research deployment</p>
+    <main className="auth">
+      <section className="auth-card" aria-labelledby="auth-title">
+        <div className="auth-head">
+          <span className="brand-mark" aria-hidden>ASI</span>
+          <span className="brand-text"><strong style={{ color: '#fff' }}>ASI-GCS</strong><small>Ground Control Station</small></span>
+        </div>
+        <div className="auth-body">{children}</div>
+        <p className="auth-foot">Authorized operators only. Access and commands are recorded by the backend. Research deployment, University of Malawi.</p>
       </section>
-    </div>
+    </main>
   );
 }
 
@@ -23,26 +31,25 @@ export function AuthFlow() {
 }
 
 function Login() {
-  const { login, preferredRole } = useAuthStore();
+  const login = useAuthStore((s) => s.login);
+  const endReason = useAuthStore((s) => s.endReason);
   const [name, setName] = useState('');
   const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
-  const [role, setRole] = useState<Role>(preferredRole);
   const [err, setErr] = useState<string | null>(null);
-  const submit = (e: FormEvent) => { e.preventDefault(); setErr(login(name, pw, role)); };
+  const submit = (e: FormEvent) => { e.preventDefault(); setErr(login(name, pw)); };
+  const message = endReason ? END_MESSAGE[endReason] : null;
   return (
-    <form onSubmit={submit} noValidate>
-      <h2>Authorized operations. Secure access.</h2>
-      <div className="field"><label htmlFor="op">Operator name</label>
-        <input id="op" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. T. Banda" /></div>
-      <div className="field"><label htmlFor="pw">Password (demo: any value)</label>
-        <div className="pw"><input id="pw" type={show ? 'text' : 'password'} autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} />
-          <button type="button" className="icon-btn" aria-label={show ? 'Hide password' : 'Show password'} onClick={() => setShow(!show)}>{show ? <EyeOff size={15} /> : <Eye size={15} />}</button></div></div>
-      <fieldset><legend>Demo role</legend>
-        {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
-          <label key={r} className="radio"><input type="radio" name="role" checked={role === r} onChange={() => setRole(r)} /> {ROLE_LABEL[r]}</label>))}
-      </fieldset>
-      {err ? <p role="alert" className="field-err">{err}</p> : null}
+    <form onSubmit={submit} noValidate aria-describedby={err ? 'login-err' : undefined}>
+      <h2 id="auth-title">Sign in</h2>
+      <p className="muted">Step 1 of 2: enter your operator credentials.</p>
+      {message ? <Alert tone={message.tone} title={message.title} live="polite" className="auth-message">{message.body}</Alert> : null}
+      <div className="field"><label htmlFor="op">Username</label>
+        <input id="op" autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!err && !name.trim()} /></div>
+      <div className="field"><label htmlFor="pw">Password</label>
+        <div className="pw"><input id="pw" type={show ? 'text' : 'password'} autoComplete="current-password" maxLength={72} value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!err && !pw} />
+          <button type="button" className="btn" aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show} onClick={() => setShow(!show)}>{show ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}</button></div></div>
+      {err ? <p id="login-err" role="alert" className="field-err">{err}</p> : null}
       <button className="btn primary" type="submit">Continue</button>
     </form>
   );
@@ -52,15 +59,27 @@ function Mfa() {
   const { verifyMfa, cancelMfa } = useAuthStore();
   const [code, setCode] = useState('');
   const [err, setErr] = useState<string | null>(null);
-  const submit = (e: FormEvent) => { e.preventDefault(); setErr(verifyMfa(code)); };
+  const [loading, setLoading] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { ref.current?.focus(); }, []);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    void verifyMfa(code).then(setErr).finally(() => setLoading(false));
+  };
   return (
     <form onSubmit={submit} noValidate>
-      <h2>Verify your identity</h2>
-      <p className="muted">Enter any 6 digits. This step is simulated.</p>
+      <h2 id="auth-title">Verify your identity</h2>
+      <p className="muted">Step 2 of 2: enter the 6-digit code from your authenticator app. Codes change every 30 seconds.</p>
       <div className="field"><label htmlFor="code">Verification code</label>
-        <input id="code" inputMode="numeric" maxLength={6} autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></div>
-      {err ? <p role="alert" className="field-err">{err}</p> : null}
-      <div className="row"><button type="button" className="btn" onClick={cancelMfa}>Back</button><button className="btn primary" type="submit">Verify</button></div>
+        <input id="code" ref={ref} inputMode="numeric" maxLength={6} autoComplete="one-time-code" value={code} aria-invalid={!!err}
+          aria-describedby={err ? 'mfa-err' : 'mfa-hint'} className="mono" onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+        <span id="mfa-hint" className="field-hint">Digits only.</span></div>
+      {err ? <p id="mfa-err" role="alert" className="field-err">{err}</p> : null}
+      <div className="row between">
+        <button type="button" className="btn" onClick={cancelMfa} disabled={loading}>Back</button>
+        <button className="btn primary" type="submit" disabled={loading} aria-busy={loading}>{loading ? 'Verifying…' : 'Verify and sign in'}</button>
+      </div>
     </form>
   );
 }

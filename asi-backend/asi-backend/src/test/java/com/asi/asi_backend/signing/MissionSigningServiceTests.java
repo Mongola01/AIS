@@ -19,7 +19,7 @@ class MissionSigningServiceTests {
 		var pair = generator.generateKeyPair();
 		byte[] hmacKey = new byte[32]; new java.security.SecureRandom().nextBytes(hmacKey);
 		var service = new MissionSigningService(Base64.getEncoder().encodeToString(pair.getPrivate().getEncoded()),
-			Base64.getEncoder().encodeToString(hmacKey), "test-key", new ObjectMapper());
+			Base64.getEncoder().encodeToString(hmacKey), "test-key", Base64.getEncoder().encodeToString(pair.getPublic().getEncoded()), new ObjectMapper());
 		var signed = service.sign("mission-1", "{\"z\":2,\"a\":1}", "fence-v1");
 		byte[] bytes = signed.manifestJson().getBytes(StandardCharsets.UTF_8);
 		Signature verifier = Signature.getInstance("Ed25519"); verifier.initVerify(pair.getPublic()); verifier.update(bytes);

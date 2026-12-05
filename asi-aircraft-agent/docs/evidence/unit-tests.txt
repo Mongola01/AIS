@@ -1,0 +1,219 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /home/claude/venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/claude/asi-aircraft-agent
+configfile: pyproject.toml
+plugins: asyncio-1.5.0, cov-7.1.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collecting ... collected 175 items
+
+tests/unit/test_cli.py::test_starts_without_px4_stays_alive_and_exits_zero PASSED [  0%]
+tests/unit/test_cli.py::test_invalid_config_exits_2_and_names_the_key PASSED [  1%]
+tests/unit/test_cli.py::test_unknown_config_section_exits_2 PASSED       [  1%]
+tests/unit/test_cli.py::test_unknown_environment_variable_exits_2 PASSED [  2%]
+tests/unit/test_cli.py::test_missing_config_directory_exits_2 PASSED     [  2%]
+tests/unit/test_cli.py::test_sigterm_shuts_down_cleanly_within_three_seconds PASSED [  3%]
+tests/unit/test_cli.py::test_sigint_shuts_down_cleanly_within_three_seconds PASSED [  4%]
+tests/unit/test_clock.py::test_normal_time_passage_keeps_quality_ok PASSED [  4%]
+tests/unit/test_clock.py::test_wall_clock_jump_is_flagged_and_monotonic_is_unaffected PASSED [  5%]
+tests/unit/test_clock.py::test_small_wall_adjustment_below_threshold_is_ignored PASSED [  5%]
+tests/unit/test_clock.py::test_jump_flag_is_sticky_after_detection PASSED [  6%]
+tests/unit/test_clock.py::test_utc_timestamps_are_timezone_aware PASSED  [  6%]
+tests/unit/test_clock.py::test_system_clock_monotonic_does_not_go_backwards PASSED [  7%]
+tests/unit/test_config.py::test_all_shipped_environments_load PASSED     [  8%]
+tests/unit/test_config.py::test_environment_file_overrides_base PASSED   [  8%]
+tests/unit/test_config.py::test_environment_variable_overrides_files PASSED [  9%]
+tests/unit/test_config.py::test_unknown_toml_key_is_rejected_and_named PASSED [  9%]
+tests/unit/test_config.py::test_backend_section_does_not_exist_in_stage_3 PASSED [ 10%]
+tests/unit/test_config.py::test_unknown_environment_variable_is_rejected[ASI_AGENT_COMMANDS__ENABLED] PASSED [ 10%]
+tests/unit/test_config.py::test_unknown_environment_variable_is_rejected[ASI_AGENT_PX4__NOPE] PASSED [ 11%]
+tests/unit/test_config.py::test_invalid_value_error_names_the_key PASSED [ 12%]
+tests/unit/test_config.py::test_connection_uri_must_be_a_url PASSED      [ 12%]
+tests/unit/test_config.py::test_recording_requires_a_path PASSED         [ 13%]
+tests/unit/test_config.py::test_battery_thresholds_must_be_ordered PASSED [ 13%]
+tests/unit/test_config.py::test_bad_aircraft_id_is_rejected PASSED       [ 14%]
+tests/unit/test_config.py::test_missing_base_config_is_an_error PASSED   [ 14%]
+tests/unit/test_config.py::test_no_network_ports_or_uris_hardcoded_outside_config PASSED [ 15%]
+tests/unit/test_lifecycle.py::test_connects_and_publishes_real_values PASSED [ 16%]
+tests/unit/test_lifecycle.py::test_link_loss_and_reconnection_cycle PASSED [ 16%]
+tests/unit/test_lifecycle.py::test_five_consecutive_loss_and_recovery_cycles PASSED [ 17%]
+tests/unit/test_lifecycle.py::test_data_silence_disconnects_even_if_sdk_never_reports_loss PASSED [ 17%]
+tests/unit/test_lifecycle.py::test_single_muted_stream_goes_stale_while_others_stay_live PASSED [ 18%]
+tests/unit/test_lifecycle.py::test_state_change_logs_exactly_one_transition_line PASSED [ 18%]
+tests/unit/test_lifecycle.py::test_failsafe_status_text_is_logged_as_event_and_sets_hint PASSED [ 19%]
+tests/unit/test_lifecycle.py::test_bad_payload_does_not_stop_ingest PASSED [ 20%]
+tests/unit/test_lifecycle.py::test_source_notice_is_recorded_as_an_event PASSED [ 20%]
+tests/unit/test_lifecycle.py::test_clean_shutdown_closes_source_and_leaves_no_tasks PASSED [ 21%]
+tests/unit/test_lifecycle.py::test_duration_option_stops_the_agent_by_itself PASSED [ 21%]
+tests/unit/test_lifecycle.py::test_jsonl_display_emits_one_valid_json_object_per_line PASSED [ 22%]
+tests/unit/test_lifecycle.py::test_table_display_shows_state_for_every_field PASSED [ 22%]
+tests/unit/test_lifecycle.py::test_recording_writes_valid_jsonl_and_closes_the_file PASSED [ 23%]
+tests/unit/test_lifecycle.py::test_recorder_rotates_when_the_size_limit_is_exceeded PASSED [ 24%]
+tests/unit/test_link_monitor.py::test_starts_in_connecting PASSED        [ 24%]
+tests/unit/test_link_monitor.py::test_connection_must_be_confirmed_before_connected PASSED [ 25%]
+tests/unit/test_link_monitor.py::test_single_dropped_heartbeat_does_not_flap_state PASSED [ 25%]
+tests/unit/test_link_monitor.py::test_sustained_sdk_disconnect_is_declared_after_confirmation PASSED [ 26%]
+tests/unit/test_link_monitor.py::test_data_silence_disconnects_even_if_sdk_still_reports_connected PASSED [ 26%]
+tests/unit/test_link_monitor.py::test_no_data_ever_after_connection_also_counts_as_silence PASSED [ 27%]
+tests/unit/test_link_monitor.py::test_reconnect_after_sdk_loss_needs_confirmation PASSED [ 28%]
+tests/unit/test_link_monitor.py::test_reconnect_after_silence_requires_data_to_resume PASSED [ 28%]
+tests/unit/test_link_monitor.py::test_repeated_loss_and_recovery_cycles PASSED [ 29%]
+tests/unit/test_link_monitor.py::test_state_never_returns_to_connecting PASSED [ 29%]
+tests/unit/test_normaliser.py::test_heading_is_normalised_to_0_360[0.0-0.0] PASSED [ 30%]
+tests/unit/test_normaliser.py::test_heading_is_normalised_to_0_360[90.0-90.0] PASSED [ 30%]
+tests/unit/test_normaliser.py::test_heading_is_normalised_to_0_360[359.99-359.99] PASSED [ 31%]
+tests/unit/test_normaliser.py::test_heading_is_normalised_to_0_360[360.0-0.0] PASSED [ 32%]
+tests/unit/test_normaliser.py::test_heading_is_normalised_to_0_360[361.5-1.5] PASSED [ 32%]
+tests/unit/test_normaliser.py::test_heading_is_normalised_to_0_360[725.5-5.5] PASSED [ 33%]
+tests/unit/test_normaliser.py::test_heading_is_normalised_to_0_360[-10.0-350.0] PASSED [ 33%]
+tests/unit/test_normaliser.py::test_heading_is_normalised_to_0_360[-360.0-0.0] PASSED [ 34%]
+tests/unit/test_normaliser.py::test_heading_is_normalised_to_0_360[-725.5-354.5] PASSED [ 34%]
+tests/unit/test_normaliser.py::test_heading_is_normalised_to_0_360[180-180.0] PASSED [ 35%]
+tests/unit/test_normaliser.py::test_tiny_negative_heading_never_returns_360 PASSED [ 36%]
+tests/unit/test_normaliser.py::test_non_finite_heading_is_none[nan] PASSED [ 36%]
+tests/unit/test_normaliser.py::test_non_finite_heading_is_none[inf] PASSED [ 37%]
+tests/unit/test_normaliser.py::test_non_finite_heading_is_none[-inf] PASSED [ 37%]
+tests/unit/test_normaliser.py::test_yaw_is_normalised_to_signed_range[0-0] PASSED [ 38%]
+tests/unit/test_normaliser.py::test_yaw_is_normalised_to_signed_range[179-179] PASSED [ 38%]
+tests/unit/test_normaliser.py::test_yaw_is_normalised_to_signed_range[180--180] PASSED [ 39%]
+tests/unit/test_normaliser.py::test_yaw_is_normalised_to_signed_range[-181-179] PASSED [ 40%]
+tests/unit/test_normaliser.py::test_yaw_is_normalised_to_signed_range[540--180] PASSED [ 40%]
+tests/unit/test_normaliser.py::test_yaw_is_normalised_to_signed_range[-1.3--1.3] PASSED [ 41%]
+tests/unit/test_normaliser.py::test_heading_stream_applies_normalisation PASSED [ 41%]
+tests/unit/test_normaliser.py::test_normal_position_and_altitude_references_are_kept_separate PASSED [ 42%]
+tests/unit/test_normaliser.py::test_agl_comes_only_from_terrain_altitude PASSED [ 42%]
+tests/unit/test_normaliser.py::test_negative_altitudes_are_legitimate PASSED [ 43%]
+tests/unit/test_normaliser.py::test_ground_speed_is_derived_only_from_real_horizontal_velocity PASSED [ 44%]
+tests/unit/test_normaliser.py::test_gps_info_and_satellite_count_is_integer PASSED [ 44%]
+tests/unit/test_normaliser.py::test_bools_and_named_states PASSED        [ 45%]
+tests/unit/test_normaliser.py::test_nan_becomes_unavailable_never_zero PASSED [ 45%]
+tests/unit/test_normaliser.py::test_infinity_is_unavailable PASSED       [ 46%]
+tests/unit/test_normaliser.py::test_missing_attribute_is_not_provided PASSED [ 46%]
+tests/unit/test_normaliser.py::test_implausible_battery_percentage_is_unavailable[-1.0] PASSED [ 47%]
+tests/unit/test_normaliser.py::test_implausible_battery_percentage_is_unavailable[100.1] PASSED [ 48%]
+tests/unit/test_normaliser.py::test_implausible_battery_percentage_is_unavailable[1000000000.0] PASSED [ 48%]
+tests/unit/test_normaliser.py::test_implausible_latitude_is_unavailable PASSED [ 49%]
+tests/unit/test_normaliser.py::test_unknown_flight_mode_is_unavailable_not_a_value PASSED [ 49%]
+tests/unit/test_normaliser.py::test_non_bool_state_is_rejected PASSED    [ 50%]
+tests/unit/test_normaliser.py::test_every_stream_produces_exactly_its_registry_fields PASSED [ 50%]
+tests/unit/test_normaliser.py::test_unknown_stream_yields_nothing PASSED [ 51%]
+tests/unit/test_normaliser.py::test_registry_has_unique_field_names PASSED [ 52%]
+tests/unit/test_readings.py::test_value_reading_carries_value_only PASSED [ 52%]
+tests/unit/test_readings.py::test_value_reading_requires_a_value PASSED  [ 53%]
+tests/unit/test_readings.py::test_non_value_states_cannot_carry_a_live_value[unavailable] PASSED [ 53%]
+tests/unit/test_readings.py::test_non_value_states_cannot_carry_a_live_value[stale] PASSED [ 54%]
+tests/unit/test_readings.py::test_non_value_states_cannot_carry_a_live_value[disconnected] PASSED [ 54%]
+tests/unit/test_readings.py::test_stale_and_disconnected_keep_last_value_but_not_as_live PASSED [ 55%]
+tests/unit/test_readings.py::test_unavailable_has_reason_and_no_value PASSED [ 56%]
+tests/unit/test_readings.py::test_false_is_a_real_value_not_missing PASSED [ 56%]
+tests/unit/test_readonly_guard.py::test_telemetry_reads_and_rate_requests_are_allowed[subscribe_position] PASSED [ 57%]
+tests/unit/test_readonly_guard.py::test_telemetry_reads_and_rate_requests_are_allowed[subscribe_battery] PASSED [ 57%]
+tests/unit/test_readonly_guard.py::test_telemetry_reads_and_rate_requests_are_allowed[set_rate_position] PASSED [ 58%]
+tests/unit/test_readonly_guard.py::test_telemetry_reads_and_rate_requests_are_allowed[set_rate_attitude_euler] PASSED [ 58%]
+tests/unit/test_readonly_guard.py::test_everything_else_on_telemetry_is_refused_and_never_reached[set_gps_global_origin] PASSED [ 59%]
+tests/unit/test_readonly_guard.py::test_everything_else_on_telemetry_is_refused_and_never_reached[position] PASSED [ 60%]
+tests/unit/test_readonly_guard.py::test_everything_else_on_telemetry_is_refused_and_never_reached[armed] PASSED [ 60%]
+tests/unit/test_readonly_guard.py::test_everything_else_on_telemetry_is_refused_and_never_reached[home] PASSED [ 61%]
+tests/unit/test_readonly_guard.py::test_everything_else_on_telemetry_is_refused_and_never_reached[destroy] PASSED [ 61%]
+tests/unit/test_readonly_guard.py::test_everything_else_on_telemetry_is_refused_and_never_reached[_plugin] PASSED [ 62%]
+tests/unit/test_readonly_guard.py::test_everything_else_on_telemetry_is_refused_and_never_reached[_target] PASSED [ 62%]
+tests/unit/test_readonly_guard.py::test_everything_else_on_telemetry_is_refused_and_never_reached[_Proxy__target] PASSED [ 63%]
+tests/unit/test_readonly_guard.py::test_parameter_reads_are_allowed[get_all_params] PASSED [ 64%]
+tests/unit/test_readonly_guard.py::test_parameter_reads_are_allowed[get_param_int] PASSED [ 64%]
+tests/unit/test_readonly_guard.py::test_parameter_reads_are_allowed[get_param_float] PASSED [ 65%]
+tests/unit/test_readonly_guard.py::test_parameter_reads_are_allowed[get_param_custom] PASSED [ 65%]
+tests/unit/test_readonly_guard.py::test_parameter_writes_are_refused_and_never_reached[set_param_int] PASSED [ 66%]
+tests/unit/test_readonly_guard.py::test_parameter_writes_are_refused_and_never_reached[set_param_float] PASSED [ 66%]
+tests/unit/test_readonly_guard.py::test_parameter_writes_are_refused_and_never_reached[set_param_custom] PASSED [ 67%]
+tests/unit/test_readonly_guard.py::test_parameter_writes_are_refused_and_never_reached[select_component] PASSED [ 68%]
+tests/unit/test_readonly_guard.py::test_wrappers_cannot_be_modified PASSED [ 68%]
+tests/unit/test_readonly_guard.py::test_refusal_message_explains_why PASSED [ 69%]
+tests/unit/test_readonly_guard.py::test_wrapped_plugin_is_not_reachable_through_the_proxy_attributes PASSED [ 69%]
+tests/unit/test_readonly_guard.py::test_connection_state_passes_through_unchanged PASSED [ 70%]
+tests/unit/test_readonly_guard.py::test_close_destroys_the_wrapped_plugins_only PASSED [ 70%]
+tests/unit/test_readonly_guard.py::test_close_tolerates_plugins_without_destroy PASSED [ 71%]
+tests/unit/test_readonly_guard.py::test_forbidden_plugin_list_covers_every_flight_affecting_plugin PASSED [ 72%]
+tests/unit/test_scope.py::test_only_the_telemetry_and_param_plugins_are_ever_imported PASSED [ 72%]
+tests/unit/test_scope.py::test_no_flight_affecting_plugin_name_appears_as_a_mavsdk_import_at_all PASSED [ 73%]
+tests/unit/test_scope.py::test_every_installed_mavsdk_plugin_is_classified PASSED [ 73%]
+tests/unit/test_scope.py::test_only_the_guard_constructs_mavsdk_plugins PASSED [ 74%]
+tests/unit/test_scope.py::test_only_the_source_adapter_and_guard_import_mavsdk_at_all_in_app PASSED [ 74%]
+tests/unit/test_scope.py::test_runtime_dependencies_are_limited_to_the_stage_3_set PASSED [ 75%]
+tests/unit/test_scope.py::test_pyproject_runtime_dependencies_match_the_stage_3_set PASSED [ 76%]
+tests/unit/test_scope.py::test_no_stage_4_to_6_modules_exist PASSED      [ 76%]
+tests/unit/test_snapshot.py::test_snapshot_contains_every_registry_field PASSED [ 77%]
+tests/unit/test_snapshot.py::test_never_received_is_unavailable_not_disconnected_before_first_connection PASSED [ 77%]
+tests/unit/test_snapshot.py::test_fresh_sample_is_a_value_with_age PASSED [ 78%]
+tests/unit/test_snapshot.py::test_stale_threshold_is_factor_times_period_and_not_earlier PASSED [ 78%]
+tests/unit/test_snapshot.py::test_stale_reading_keeps_last_value_and_age_but_no_live_value PASSED [ 79%]
+tests/unit/test_snapshot.py::test_stale_recovers_when_the_stream_resumes PASSED [ 80%]
+tests/unit/test_snapshot.py::test_staleness_is_per_stream PASSED         [ 80%]
+tests/unit/test_snapshot.py::test_observed_slow_stream_widens_the_threshold_instead_of_flapping PASSED [ 81%]
+tests/unit/test_snapshot.py::test_expected_rate_zero_disables_time_staleness PASSED [ 81%]
+tests/unit/test_snapshot.py::test_unusable_sample_is_unavailable_while_stream_is_fresh_not_stale PASSED [ 82%]
+tests/unit/test_snapshot.py::test_disconnected_overrides_everything_and_keeps_last_value PASSED [ 82%]
+tests/unit/test_snapshot.py::test_disconnected_field_never_seen_has_no_last_value PASSED [ 83%]
+tests/unit/test_snapshot.py::test_snapshot_round_trips_through_json PASSED [ 84%]
+tests/unit/test_snapshot.py::test_wall_clock_jump_does_not_change_ages_and_is_flagged PASSED [ 84%]
+tests/unit/test_status_classifier.py::test_initial_classification_emits_no_transitions PASSED [ 85%]
+tests/unit/test_status_classifier.py::test_each_change_yields_exactly_one_transition_and_not_again PASSED [ 85%]
+tests/unit/test_status_classifier.py::test_flight_mode_and_landed_state_changes PASSED [ 86%]
+tests/unit/test_status_classifier.py::test_every_transition_has_unique_id_and_timestamp PASSED [ 86%]
+tests/unit/test_status_classifier.py::test_gps_classes[NO_GPS-no_gps] PASSED [ 87%]
+tests/unit/test_status_classifier.py::test_gps_classes[NO_FIX-no_fix] PASSED [ 88%]
+tests/unit/test_status_classifier.py::test_gps_classes[FIX_2D-fix_2d] PASSED [ 88%]
+tests/unit/test_status_classifier.py::test_gps_classes[FIX_3D-fix_3d] PASSED [ 89%]
+tests/unit/test_status_classifier.py::test_gps_classes[RTK_FIXED-rtk] PASSED [ 89%]
+tests/unit/test_status_classifier.py::test_gps_loss_is_a_transition PASSED [ 90%]
+tests/unit/test_status_classifier.py::test_battery_levels[100-ok] PASSED [ 90%]
+tests/unit/test_status_classifier.py::test_battery_levels[26-ok] PASSED  [ 91%]
+tests/unit/test_status_classifier.py::test_battery_levels[25-low] PASSED [ 92%]
+tests/unit/test_status_classifier.py::test_battery_levels[11-low] PASSED [ 92%]
+tests/unit/test_status_classifier.py::test_battery_levels[10-critical] PASSED [ 93%]
+tests/unit/test_status_classifier.py::test_battery_levels[0-critical] PASSED [ 93%]
+tests/unit/test_status_classifier.py::test_unavailable_battery_is_unknown_not_critical PASSED [ 94%]
+tests/unit/test_status_classifier.py::test_degraded_health_lists_failing_checks PASSED [ 94%]
+tests/unit/test_status_classifier.py::test_link_down_phase_and_no_spurious_transitions_across_an_outage PASSED [ 95%]
+tests/unit/test_status_classifier.py::test_change_during_outage_is_reported_on_reconnect PASSED [ 96%]
+tests/unit/test_status_classifier.py::test_failsafe_hint_is_set_and_cleared_by_status_text PASSED [ 96%]
+tests/unit/test_status_classifier.py::test_unrelated_status_text_does_not_set_failsafe PASSED [ 97%]
+tests/unit/test_status_classifier.py::test_snapshot_sequence_is_monotonic PASSED [ 97%]
+tests/unit/test_status_classifier.py::test_stream_states_summarise_availability PASSED [ 98%]
+tests/unit/test_supervisor.py::test_crashed_task_is_restarted_then_completes PASSED [ 98%]
+tests/unit/test_supervisor.py::test_stop_event_ends_supervision_during_backoff PASSED [ 99%]
+tests/unit/test_supervisor.py::test_cancellation_is_not_swallowed PASSED [100%]
+
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.12.3-final-0 ________________
+
+Name                                Stmts   Miss  Cover   Missing
+-----------------------------------------------------------------
+app/__init__.py                         0      0   100%
+app/adapters/__init__.py                0      0   100%
+app/adapters/mavsdk_source.py         146    120    18%   41-49, 53-64, 68-78, 82-85, 88, 91, 94-126, 129-160, 163-167, 171-195, 198-203
+app/adapters/mock_source.py            32      1    97%   49
+app/aircraft/__init__.py                0      0   100%
+app/aircraft/display.py                27      3    89%   26-28
+app/aircraft/health.py                 14      1    93%   29
+app/aircraft/link_monitor.py           55      0   100%
+app/aircraft/normaliser.py             91      5    95%   43, 58, 67, 79, 87
+app/aircraft/readonly_guard.py         40      5    88%   72, 83-87
+app/aircraft/recorder.py               30      1    97%   27
+app/aircraft/snapshot.py               67      0   100%
+app/aircraft/source.py                 32      0   100%
+app/aircraft/status_classifier.py      77      1    99%   122
+app/core/__init__.py                    0      0   100%
+app/core/clock.py                      53      2    96%   38, 41
+app/core/config.py                    121      2    98%   55, 160
+app/core/lifecycle.py                 133      3    98%   91-92, 185
+app/core/logging.py                    27     18    33%   19-54
+app/core/supervisor.py                 20      0   100%
+app/domain/__init__.py                  0      0   100%
+app/domain/altitude.py                  8      0   100%
+app/domain/readings.py                 40      1    98%   49
+app/domain/status.py                   62      0   100%
+app/domain/telemetry.py                29      1    97%   93
+app/main.py                            54     54     0%   3-72
+-----------------------------------------------------------------
+TOTAL                                1158    218    81%
+============================= 175 passed in 16.56s =============================

@@ -1,9 +1,146 @@
+import { useEffect, useState } from 'react';
+import { FileJson2, FileSpreadsheet, FileText, Printer } from 'lucide-react';
 import { useLiveStore } from '../../store/liveStore';
+import { useOperationsStore } from '../../store/operationsStore';
+import { Alert, DemoLabel, EmptyState, Loading, PageHeader, Panel, StatusBadge } from '../../components/ui';
+import { missionStatus, shortId, utc } from '../../utils/status';
 import { useAuthStore } from '../../store/authStore';
 import { hasPermission } from '../../services/permissions';
-import { useState } from 'react';
-import { Download, FileJson2, FileSpreadsheet, Printer, CircleAlert, CheckCircle2 } from 'lucide-react';
+import { api } from '../../services/api';
 
-function save(name:string,data:string,type:string){const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
-function csvCell(value:unknown){const s=String(value??'');return `"${(/^[=+\-@\t\r]/.test(s)?`'${s}`:s).replaceAll('"','""')}"`}
-export default function Reports(){const records=useLiveStore(s=>s.records);const rf=useLiveStore(s=>s.rf);const cam=useLiveStore(s=>s.cam);const events=useLiveStore(s=>s.events);const role=useAuthStore(s=>s.user?.role);const [notice,setNotice]=useState('');const permitted=hasPermission(role,'report:export');const report={id:'ASI-DEMO-024',generatedAt:new Date().toISOString(),operator:'Demo Operator',aircraft:'ASI-UAV-01 (simulated)',telemetry:records,rfDetections:rf,cameraDetections:cam,events};const json=JSON.stringify(report,null,2);const exportJson=()=>{save('asi-demo-report.json',json,'application/json');setNotice('JSON report downloaded successfully.')};const exportTelemetry=()=>{const rows=[['seq','utc','latitude','longitude','altitude_m','heading_deg','speed_mps','battery_pct','source'],...records.map(r=>[r.seq,new Date(r.t).toISOString(),r.lat,r.lng,r.alt,r.heading,r.speed,r.battery,r.source])];save('asi-demo-telemetry.csv',rows.map(row=>row.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');setNotice('Telemetry CSV downloaded successfully.')};const exportRf=()=>{save('asi-demo-rf.csv',[['id','utc','frequency_mhz','signal_dbm','latitude','longitude','classification','confidence'],...rf.map(d=>[d.id,new Date(d.t).toISOString(),d.freqMHz,d.dbm,d.lat,d.lng,d.classification,d.confidence])].map(row=>row.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8');setNotice('Radio observations CSV downloaded successfully.')};const when=(t:number)=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(t)+' UTC';const duration=records.length>1?Math.max(0,records.at(-1)!.t-records[0].t):0;return <div className="feature-page reports-page"><header className="page-intro"><div><p className="eyebrow">MISSION RECORD · SIMULATED</p><h2>Mission report</h2><p className="muted">Review the available flight information before exporting.</p></div><span className={`status-badge ${records.length?'status-ready':'status-empty'}`}>{records.length?<><CheckCircle2 size={16}/>Data available</>:<><CircleAlert size={16}/>Waiting for flight data</>}</span></header><section className="report-section"><h3>Mission summary</h3><dl className="report-fields"><div><dt>Mission name</dt><dd>Lilongwe spectrum survey</dd></div><div><dt>Mission identifier</dt><dd>ASI-DEMO-024</dd></div><div><dt>Operator</dt><dd>Demo Operator</dd></div><div><dt>Aircraft</dt><dd>ASI-UAV-01 (simulated)</dd></div><div><dt>Mission date</dt><dd>{records.length?when(records[0].t):'Not recorded'}</dd></div><div><dt>Recording period</dt><dd>{records.length?`${when(records[0].t)} – ${when(records.at(-1)!.t)}`:'No flight data recorded'}</dd></div><div><dt>Flight duration</dt><dd>{records.length>1?`${Math.floor(duration/60000)} min ${Math.floor(duration/1000)%60} sec`:'Not available'}</dd></div><div><dt>Mission status</dt><dd>{records.length?'Simulated flight data recorded':'Not started in this session'}</dd></div></dl></section><section className="report-section"><h3>Available information</h3><p className="section-hint">Counts show records saved in this browser session for the current demonstration.</p><div className="availability-grid"><article><span>Flight data</span><strong>{records.length?`${records.length} records`:'No records available'}</strong></article><article><span>Radio signals detected</span><strong>{rf.length}</strong></article><article><span>AI camera detections</span><strong>{cam.length}</strong></article><article><span>Connectivity interruptions</span><strong>{events.filter(e=>/connection/i.test(e.text)).length}</strong></article><article><span>Safety events</span><strong>{events.filter(e=>e.level==='crit'||e.level==='warn').length}</strong></article><article><span>Data synchronization</span><strong>{useLiveStore.getState().queue.length?'In progress':'Saved on this device'}</strong></article></div>{!records.length&&<div className="empty-report"><CircleAlert size={22}/><div><h4>No flight data available yet</h4><p>This session has no recorded telemetry. Start a simulated mission in Live Operations or return after a mission has recorded flight data.</p></div><a className="btn primary" href="/live">Open Live Operations</a></div>}</section><section className="report-section"><h3>Report contents</h3><ul className="contents-list"><li>Mission identification and operator details</li><li>Recorded aircraft telemetry and flight positions</li><li>Radio signal observations{rf.length?` (${rf.length})`:''}</li><li>AI camera detections{cam.length?` (${cam.length})`:''}</li><li>Connectivity and safety event log</li></ul><p className="notice info">This report contains simulated, browser-side demonstration data. It is not an operational flight record or an aviation approval.</p></section><section className="report-section export-section"><div><h3>Export report</h3><p className="section-hint">Choose a format. CSV exports include the corresponding records; JSON includes the full report data.</p></div>{!permitted&&<p className="notice warning">Your Spectrum Analyst role can view reports but cannot export them.</p>}<div className="export-actions"><button className="btn primary" disabled={!permitted} title={!permitted?'Export permission is not available for this role.':undefined} onClick={exportJson}><FileJson2 size={18}/>Download JSON</button><button className="btn" disabled={!permitted||!records.length} title={!records.length?'Unavailable because no flight data has been recorded.':undefined} onClick={exportTelemetry}><FileSpreadsheet size={18}/>Export telemetry CSV{!records.length&&<small> No flight data</small>}</button><button className="btn" disabled={!permitted||!rf.length} title={!rf.length?'Unavailable because no radio signals have been detected.':undefined} onClick={exportRf}><FileSpreadsheet size={18}/>Export radio observations CSV{!rf.length&&<small> No observations</small>}</button><button className="btn" onClick={()=>{window.print();setNotice('Print dialog opened. Choose “Save as PDF” to create a PDF copy.')}}><Printer size={18}/>Print or save as PDF</button></div>{notice&&<p className="notice success" role="status">{notice}</p>}</section></div>}
+function save(name: string, data: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+function csvCell(value: unknown) {
+  const text = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+function record(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null ? value as Record<string, unknown> : null;
+}
+
+function count(value: unknown) {
+  return Array.isArray(value) ? value.length : 0;
+}
+
+export default function Reports() {
+  const records = useLiveStore((s) => s.records);
+  const rf = useLiveStore((s) => s.rf);
+  const cam = useLiveStore((s) => s.cam);
+  const events = useLiveStore((s) => s.events);
+  const role = useAuthStore((s) => s.user?.role);
+  const token = useAuthStore((s) => s.accessToken);
+  const missions = useOperationsStore((s) => s.missions);
+  const selectedMissionId = useOperationsStore((s) => s.selectedMissionId);
+  const eligible = missions.filter((m) => m.status !== 'draft');
+  const [missionId, setMissionId] = useState('');
+  const [notice, setNotice] = useState<{ tone: 'ok' | 'crit'; text: string } | null>(null);
+  const [backendReport, setBackendReport] = useState<Record<string, unknown> | null>(null);
+  const [backendError, setBackendError] = useState<string | null>(null);
+  const [backendLoading, setBackendLoading] = useState(false);
+  const [exporting, setExporting] = useState<string | null>(null);
+  const permitted = hasPermission(role, 'report:export');
+
+  useEffect(() => {
+    if (missionId || !eligible.length) return;
+    setMissionId(eligible.find((m) => m.id === selectedMissionId)?.id ?? eligible[0].id);
+  }, [eligible, missionId, selectedMissionId]);
+
+  useEffect(() => {
+    let active = true;
+    setNotice(null);
+    if (!missionId || !token) {
+      setBackendReport(null);
+      setBackendError(null);
+      return () => { active = false; };
+    }
+    setBackendLoading(true);
+    void api.report(missionId, token).then((report) => {
+      if (active) { setBackendReport(report); setBackendError(null); }
+    }).catch((error: unknown) => {
+      if (active) { setBackendReport(null); setBackendError(error instanceof Error ? error.message : 'Could not load the report.'); }
+    }).finally(() => { if (active) setBackendLoading(false); });
+    return () => { active = false; };
+  }, [missionId, token]);
+
+  const exportBackend = async (format: 'pdf' | 'csv' | 'json') => {
+    if (!missionId || !token) return;
+    setExporting(format);
+    setNotice(null);
+    try {
+      const blob = await api.exportReport(missionId, format, token);
+      save(`mission-${missionId}.${format}`, blob, blob.type || 'application/octet-stream');
+      setNotice({ tone: 'ok', text: `${format.toUpperCase()} report generated by the backend and downloaded.` });
+    } catch (error) {
+      setNotice({ tone: 'crit', text: `Export failed: ${error instanceof Error ? error.message : 'the backend did not return a report.'}` });
+    } finally { setExporting(null); }
+  };
+
+  const report = { id: 'TRAINING-SIMULATION', simulated: true, generatedAt: new Date().toISOString(),
+    note: 'Generated in the browser by the training simulation. Not an operational record.', telemetry: records, rfDetections: rf, cameraDetections: cam, events };
+  const exportJson = () => save('asi-training-simulation.json', JSON.stringify(report, null, 2), 'application/json');
+  const exportTelemetry = () => {
+    const rows = [['seq', 'utc', 'latitude', 'longitude', 'altitude_m', 'heading_deg', 'speed_mps', 'battery_pct', 'source', 'simulated'],
+      ...records.map((r) => [r.seq, new Date(r.t).toISOString(), r.lat, r.lng, r.alt, r.heading, r.speed, r.battery, r.source, 'yes'])];
+    save('asi-training-telemetry.csv', rows.map((row) => row.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8');
+  };
+  const mission = record(backendReport?.mission);
+  const integrity = record(backendReport?.integrity);
+  const selected = eligible.find((m) => m.id === missionId);
+
+  return <div className="page">
+    <PageHeader title="Reports" description="Mission reports are compiled and signed by the backend from its stored records. Exports download exactly what the backend returns." />
+    {!eligible.length ? <EmptyState icon={FileText} title="No submitted missions">A report becomes available once a mission is submitted. Commanders see the missions they planned; analysts see every mission.</EmptyState> : <>
+      <div className="filters">
+        <div className="field grow"><label htmlFor="report-mission">Mission</label>
+          <select id="report-mission" value={missionId} onChange={(e) => setMissionId(e.target.value)}>
+            {eligible.map((m) => <option key={m.id} value={m.id}>{shortId(m.id)} · {missionStatus(m.status).label}{m.assignedAircraft ? ` · ${m.assignedAircraft}` : ''}</option>)}
+          </select></div>
+      </div>
+      <Panel title={selected ? <>Mission report <span className="mono" title={selected.id}>{shortId(selected.id)}</span></> : 'Mission report'}
+        actions={backendLoading ? <StatusBadge tone="info" label="Loading" icon={null} /> : backendReport ? <StatusBadge tone="ok" label="Loaded from backend" /> : <StatusBadge tone="neutral" label="Unavailable" />}>
+        {backendLoading && !backendReport ? <Loading label="Loading report…" /> : null}
+        {backendError ? <Alert tone="crit" live="assertive" title="The report could not be loaded.">{backendError}</Alert> : null}
+        {mission ? <dl className="report-fields">
+          <div><dt>Mission</dt><dd>{String(mission.name ?? '—')}</dd></div>
+          <div><dt>Identifier</dt><dd className="mono small">{String(mission.id ?? missionId)}</dd></div>
+          <div><dt>Status</dt><dd>{missionStatus(String(mission.status ?? '')).label}</dd></div>
+          <div><dt>Created</dt><dd>{mission.createdAt ? utc(String(mission.createdAt), true) : '—'}</dd></div>
+          <div><dt>Submitted</dt><dd>{mission.submittedAt ? utc(String(mission.submittedAt), true) : 'Not submitted'}</dd></div>
+          <div><dt>Telemetry records</dt><dd>{count(backendReport?.trajectory)}</dd></div>
+          <div><dt>RF detections</dt><dd>{count(backendReport?.rfDetections)}</dd></div>
+          <div><dt>Camera detections</dt><dd>{count(backendReport?.cameraDetections)}</dd></div>
+          <div><dt>Integrity method</dt><dd>{String(integrity?.algorithm ?? integrity?.status ?? 'Not provided')}</dd></div>
+          {integrity?.value ? <div style={{ gridColumn: '1 / -1' }}><dt>Report signature (HMAC)</dt><dd className="mono small">{String(integrity.value)}</dd></div> : null}
+        </dl> : null}
+        <div className="export-actions" style={{ marginTop: 'var(--s4)' }}>
+          {(['pdf', 'csv', 'json'] as const).map((format) => <button key={format} type="button" className={`btn${format === 'pdf' ? ' primary' : ''}`}
+            disabled={!permitted || !backendReport || !!exporting} aria-busy={exporting === format} onClick={() => { void exportBackend(format); }}>
+            {format === 'json' ? <FileJson2 size={16} aria-hidden /> : format === 'csv' ? <FileSpreadsheet size={16} aria-hidden /> : <Printer size={16} aria-hidden />}
+            {exporting === format ? 'Generating…' : `Download ${format.toUpperCase()}`}</button>)}
+        </div>
+        {!permitted ? <p className="field-hint">Your role can view reports but not export them. Ask a mission commander for an export.</p>
+          : !backendReport && !backendLoading ? <p className="field-hint">Exports are available once the report loads.</p> : null}
+        {notice ? <Alert tone={notice.tone} live={notice.tone === 'crit' ? 'assertive' : 'polite'} className="small">{notice.text}</Alert> : null}
+      </Panel>
+      <p className="muted small">A report records what the backend received. It is not an aviation approval or a certification of compliance.</p>
+    </>}
+
+    {records.length || rf.length ? <Panel title={<span className="row">Training simulation data <DemoLabel /></span>} collapsible defaultOpen={false}>
+      <p className="small">This browser holds {records.length} simulated telemetry records, {rf.length} simulated RF and {cam.length} simulated camera detections.
+        These exports are marked as simulated and must not be used as operational records.</p>
+      <div className="export-actions">
+        <button type="button" className="btn" disabled={!permitted} onClick={exportJson}><FileJson2 size={16} aria-hidden />Simulation JSON</button>
+        <button type="button" className="btn" disabled={!permitted || !records.length} onClick={exportTelemetry}><FileSpreadsheet size={16} aria-hidden />Simulated telemetry CSV</button>
+      </div>
+    </Panel> : null}
+  </div>;
+}

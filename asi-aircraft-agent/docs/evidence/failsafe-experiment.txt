@@ -1,0 +1,29 @@
+== PX4 ready (23:07:48)
+== A: run the agent 12 s, then stop it (PX4 COM_OBC_LOSS_T applies)
+   agent stopped 23:08:01; waiting 12 s
+   PX4 console after A:
+     WARN  [commander] Connection to mission computer lost	
+== B: GCS-type heartbeats for 8 s, then silence (PX4 COM_DL_LOSS_T applies)
+sent 8 GCS heartbeats, now silent
+   GCS silent from 23:08:24; waiting 16 s
+   PX4 console after B:
+     INFO  [commander] Connection to ground station lost	
+== Flight-log analysis
+log: 23_07_40.ulg   duration: 59.5 s
+
+vehicle_command received (command, source system/component) -> count
+   211 (PX4-internal)         from 19/45984: 1
+
+vehicle_status: 122 samples. Changes as (seconds since log start, value):
+  arming_state                   [(-0.1, 1)]
+  nav_state                      [(-0.1, 4)]
+  failsafe                       [(-0.1, 0)]
+  gcs_connection_lost            [(-0.1, 1), (35.8, 0), (55.0, 1)]
+  gcs_connection_lost_counter    [(-0.1, 0), (55.0, 1)]
+
+failsafe_flags: 115 samples. Changes as (seconds since log start, value):
+  gcs_connection_lost            [(-0.0, 1), (35.8, 0), (55.0, 1)]
+  offboard_control_signal_lost   [(-0.0, 1)]
+  manual_control_signal_lost     [(-0.0, 1)]
+
+reference: arming_state 1=disarmed 2=armed | nav_state 4=hold(auto loiter) 2=position 5=return 17=takeoff 18=land

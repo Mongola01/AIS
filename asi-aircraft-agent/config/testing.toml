@@ -1,0 +1,23 @@
+# Automated tests: fast timings, quiet output. The URI points at a port nothing listens on
+# unless a test (or the SITL fixture) says otherwise.
+aircraft_id = "ASI-TEST-01"
+
+[px4]
+connection_uri = "udpin://127.0.0.1:14999"
+connect_attempt_timeout_s = 0.5
+retry_backoff_s = 0.1
+
+[telemetry]
+sampler_interval_s = 0.1
+
+[link]
+connect_confirm_s = 0.1
+disconnect_confirm_s = 0.2
+data_silence_s = 1.0
+tick_s = 0.05
+
+[logging]
+level = "WARNING"
+
+[display]
+mode = "off"

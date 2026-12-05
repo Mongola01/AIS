@@ -1,0 +1,16 @@
+# Live backend contract probe (2026-12-04T21:58:12Z), backend at integration-f-b 02714b8
+# Backend started with: user's mvnw spring-boot:run command + ASI_DEVICE_KEYS_FILE + ASI_MISSION_ED25519_PUBLIC_KEY_BASE64
+device id length 13 key bytes 32
+signing/keys: 200 {} {"algorithm":"Ed25519","keyId":"asi-local-a4beb6457515","publicKey":"MCowBQYDK2VwAyEACJLa5uWF7s2hIprrFHSzSYWMjA9TgYZL4697ZX0SXwQ="}
+ingest null-mission nullable: 500 {} {"error":"internal_error"}
+ingest same body again (dup): 200 {} {"cameraInserted":0,"rfInserted":0,"accepted":true,"records":[{"type":"telemetry","index":0,"id":1796421492905,"status":"duplicate"},{"type":"telemetry","index":1,"id":1796421492906,"status":"rejected","reason":"invalid_heading"},{"type":"event","index":0,"id":"266c4521-71d2-4bc8-a6b7-bd2d3330c71e","status":"duplicate"}],"duplicates":1,"telemetryInserted":0}
+nonce replay: 401 {'x-server-time': '1796421493'} {"error":"device_authentication_failed"}
+wrong key: 401 {'x-server-time': '1796421493'} {"error":"device_authentication_failed"}
+ts skew -120s: 401 {'x-server-time': '1796421493'} {"error":"device_authentication_failed"}
+bad container: 400 {} {"error":"request_rejected"}
+unassigned mission: 403 {} {"error":"request_rejected"}
+status: 200 {} {"accepted":true}
+status nulls: 200 {} {"accepted":true}
+status unknown field: 400 {} {"error":"invalid_request"}
+sync: 200 {'etag': '"ee8f9ad1fb8cfaf470c4277395c36c20de09d0429f550a69042abf8681184016"'} {"commands":[],"missions":[],"missionUpdates":[{"id":"4344ae71-820b-4ed7-bcbd-d87a9b39d5c7","status":"cancelled","version":4}]}
+sync If-None-Match: 304 {'etag': '"ee8f9ad1fb8cfaf470c4277395c36c20de09d0429f550a69042abf8681184016"'} 

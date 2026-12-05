@@ -1,0 +1,26 @@
+23:53:56 === A: normal operation (operator plans via GCS client path) ===
+{"step":"setup via GCS proxy","create":200,"validate":[200,true],"submit":[200,"submitted"],"assign":[200,"assigned"],"mission":"afe0fc3e-5d0b-4099-91ed-8e8a2f6c831c"}
+{"step":"watch 20s","ticket":200,"wsOpened":true,"streamMessages":{"telemetryBatch":8,"aircraftStatus":3},"telemetryBySource":{"live":20},"linkStatesSeen":["connected"],"lastAlt":0.005000000353902578,"aircraft":{"connectionState":"connected","flightMode":"HOLD","heartbeatAt":"2026-12-04T23:54:31.602388Z","failsafeFlags":[]},"missionTelemetryRows":32,"missionEvents":1,"lastEvents":["link: connecting -> connected (sdk_connected)"]}
+23:54:33 === E (GCS view): command outcome visible to the operator ===
+command: 200 {"priority":10,"missionId":"afe0fc3e-5d0b-4099-91ed-8e8a2f6c831c","aircraftId
+{"path":"/commands?missionId=afe0fc3e-5d0b-4099-91ed-8e8a2f6c831c","status":200,"body":"[{\"id\":\"53a6b61e-2a5a-4c51-b428-819ddf4bd9c5\",\"type\":\"rtl\",\"status\":\"rejected\",\"rejectionReason\":\"execution_disabled\",\"priority\":10,\"createdAt\":\"2026-12-04T23:54:33.987931Z\",\"expiresAt\":\"2026-12-04T23:55:03.991376Z\"}]"}
+23:54:43 === D: PX4 disconnect / reconnect ===
+23:54:44 PX4 container stopped
+{"step":"watch 15s","ticket":200,"wsOpened":true,"streamMessages":{"telemetryBatch":2,"aircraftStatus":3},"telemetryBySource":{"live":1},"linkStatesSeen":["connected","disconnected"],"lastAlt":0.004000000189989805,"aircraft":{"connectionState":"disconnected","flightMode":null,"heartbeatAt":"2026-12-04T23:54:55.796400Z","failsafeFlags":[]},"missionTelemetryRows":45,"missionEvents":2,"lastEvents":["link: connecting -> connected (sdk_connected)","link: connected -> disconnected (sdk_disconnected)"]}
+23:55:04 PX4 container started again (stop removes it: --rm)
+{"step":"watch 15s","ticket":200,"wsOpened":true,"streamMessages":{"telemetryBatch":6,"aircraftStatus":2},"telemetryBySource":{"live":14},"linkStatesSeen":["connected"],"lastAlt":0.006000000052154064,"aircraft":{"connectionState":"connected","flightMode":"HOLD","heartbeatAt":"2026-12-04T23:55:29.654603Z","failsafeFlags":[]},"missionTelemetryRows":66,"missionEvents":5,"lastEvents":["link: disconnected -> connected (sdk_connected)","health: ok -> degraded","health: degraded -> ok"]}
+23:55:32 === C: backend outage while the agent keeps running ===
+23:55:32 kill backend: 113677 113984 113673 
+23:56:07 restart backend (user command)
+23:56:48 backend up
+{"step":"watch 15s","ticket":200,"wsOpened":true,"streamMessages":{"aircraftStatus":2},"telemetryBySource":{},"linkStatesSeen":["connected"],"lastAlt":null,"aircraft":{"connectionState":"connected","flightMode":"HOLD","heartbeatAt":"2026-12-04T23:57:26.057391Z","failsafeFlags":[]},"missionTelemetryRows":69,"missionEvents":5,"lastEvents":["link: disconnected -> connected (sdk_connected)","health: ok -> degraded","health: degraded -> ok"]}
+23:57:29 stop agent
+23:57:31 agent exit=0
+--- reconciliation (records measured since T0) ---
+agent mapped records: 'records': 186
+agent outbox: [('command_ack', 'delivered', 1), ('telemetry', 'pending', 17)]
+agent loss ledger: []
+backend rows (total, distinct seq) mission-tagged: 169|169
+backend rows (total, distinct seq) untagged:       0|0
+backend rows by source: live|69 recovered|100 
+agent errors in log: 0  secrets in log: 0

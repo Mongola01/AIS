@@ -1,0 +1,132 @@
+# Base configuration shared by every environment. Environment files override it.
+# Environment variables ASI_AGENT_* override both (nested keys use "__").
+aircraft_id = "ASI-SIM-01"
+
+[px4]
+# MAVSDK connection URL. PX4 SIH sends its onboard/API MAVLink stream to this local UDP
+# port (verified on PX4 v1.16.2; see docs/sih-telemetry-inventory.md). QGroundControl uses
+# a different port, so the agent and QGC can run side by side.
+connection_uri = "udpin://0.0.0.0:14540"
+connect_attempt_timeout_s = 3.0
+retry_backoff_s = 1.0
+event_queue_size = 10000
+
+[px4.stream_rates]
+# Requested reporting rates (Hz). Verified to be honoured by PX4 SIH.
+position = 5.0
+attitude_euler = 10.0
+velocity_ned = 5.0
+gps_info = 1.0
+battery = 1.0
+
+[telemetry]
+sampler_interval_s = 1.0
+stale_factor = 2.5
+
+[telemetry.expected_rate_hz]
+# Conservative lower bounds from the SIH inventory. A stream is STALE after
+# stale_factor x max(expected period, observed period). 0 disables time-based staleness.
+position = 5.0
+heading = 5.0
+altitude = 2.0
+attitude_euler = 10.0
+velocity_ned = 5.0
+gps_info = 1.0
+battery = 1.0
+armed = 1.0
+flight_mode = 1.0
+landed_state = 1.0
+in_air = 1.0
+health = 1.0
+health_all_ok = 1.0
+
+[link]
+connect_confirm_s = 0.5
+disconnect_confirm_s = 1.0
+data_silence_s = 5.0
+tick_s = 0.2
+
+[status]
+battery_low_pct = 25.0
+battery_critical_pct = 10.0
+
+[logging]
+level = "INFO"
+format = "console"
+
+[recording]
+enabled = false
+
+[display]
+mode = "table"
+
+# ---- Stage 4: backend communication (outbound HTTPS only) ---------------------------
+# Disabled by default: with enabled = false the agent behaves exactly as in Stage 3.
+# The device HMAC key is a secret: set ASI_AGENT_BACKEND__DEVICE_KEY_FILE (preferred,
+# chmod 600) or ASI_AGENT_BACKEND__DEVICE_KEY_BASE64. Never put it in a TOML file.
+[backend]
+enabled = false
+base_url = ""                     # e.g. "https://gcs.example.org" (https required)
+allow_plain_http_loopback = false # true only for a backend on 127.0.0.1/localhost
+connect_timeout_s = 5.0
+read_timeout_s = 10.0
+max_attempts = 4
+backoff_initial_s = 1.0
+backoff_max_s = 30.0
+retry_after_max_s = 120.0
+clock_skew_correct_s = 30.0
+auth_failure_pause_s = 60.0
+
+[publish]
+telemetry = true
+status = true
+events = true
+telemetry_interval_s = 2.0        # <= 120 ingest requests/minute (backend limit)
+telemetry_batch_max = 100
+status_interval_s = 5.0           # <= 60/minute; backend shows "stale" after 30 s
+altitude_preference = ["HOME_RELATIVE", "AMSL"]
+event_min_level = "warning"
+
+[mission]
+sync = true
+sync_interval_s = 5.0             # <= 120 syncs/minute
+trusted_key_ids = []              # REQUIRED when the backend is enabled
+fetch_public_key = true           # GET /api/v1/signing/keys; accepted only for trusted IDs
+max_manifest_age_s = 86400.0      # local operational limit (backend enforces none)
+issued_at_future_tolerance_s = 300.0
+report_failures = true            # POST /api/v1/drone/ack failedMissions
+require_signed_assignment = true  # signed binding to this aircraft, version and expiry
+
+[mission.pinned_public_keys]
+# "<keyId>" = "<Base64 Ed25519 SubjectPublicKeyInfo>"  (optional, takes precedence)
+
+[storage]
+# SQLite store-and-forward (Stage 5). Opened only when backend.enabled = true.
+path = "data/asi-agent.sqlite3"
+synchronous = "FULL"              # committed records survive power loss
+integrity_check = "quick"         # quick | full | off (at start-up)
+on_corruption = "quarantine"      # move a corrupt file aside and start fresh | fail
+max_db_mb = 256
+max_outbox_records = 200000
+min_free_disk_mb = 100
+retention_s = 604800              # undelivered records expire (ledgered) after 7 days
+finished_retention_s = 2592000    # rejected/dead/remembered rows kept 30 days
+staging_max = 5000                # in-memory staging while storage is failing
+retry_initial_s = 2.0
+retry_max_s = 60.0
+max_record_attempts = 0           # 0 = retry until retention
+recovered_after_s = 30.0          # later first delivery is labelled source = recovered
+
+[commands]
+# Stage 6. Execution is OFF by default: commands are verified and answered
+# ("execution_disabled") but nothing is sent to PX4.
+execution_enabled = false
+trusted_key_ids = []              # command signing key ids (never the mission key ids)
+revoked_key_ids = []
+allowed_types = ["loiter", "rtl", "abort"]
+max_age_s = 60.0
+max_state_age_s = 3.0             # vehicle state used by the safety policy
+execution_timeout_s = 10.0        # PX4 must acknowledge the action
+confirm_timeout_s = 5.0           # telemetry must then show the expected flight mode
+
+[commands.pinned_public_keys]
