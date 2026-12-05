@@ -11,5 +11,5 @@ public class SigningKeyController {
 	private final MissionSigningService signing;
 	public SigningKeyController(MissionSigningService signing) { this.signing = signing; }
 	@GetMapping("/keys")
-	public Map<String, String> keys() { return signing.publicKey(); }
+	public Map<String, Object> keys() { return signing.publicKey(); }
 }

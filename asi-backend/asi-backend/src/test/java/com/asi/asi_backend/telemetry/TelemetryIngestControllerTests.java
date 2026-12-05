@@ -20,7 +20,7 @@ class TelemetryIngestControllerTests {
 	void reportsPerRecordDuplicateAndFutureTimestampWithoutRejectingWholeBatch() {
 		JdbcTemplate jdbc = mock(JdbcTemplate.class);
 		when(jdbc.update(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.<Object[]>any())).thenReturn(0);
-		TelemetryController controller = new TelemetryController(jdbc, mock(TelemetrySocketHandler.class), Validation.buildDefaultValidatorFactory().getValidator());
+		TelemetryController controller = new TelemetryController(jdbc, mock(TelemetrySocketHandler.class), Validation.buildDefaultValidatorFactory().getValidator(), new com.asi.asi_backend.mission.MissionAccess(jdbc));
 		Authentication authentication = mock(Authentication.class); when(authentication.getName()).thenReturn("aircraft-01");
 		MockHttpServletRequest request = new MockHttpServletRequest(); request.setAttribute("verifiedPayloadSha256", new byte[32]);
 		long now = Instant.now().toEpochMilli();

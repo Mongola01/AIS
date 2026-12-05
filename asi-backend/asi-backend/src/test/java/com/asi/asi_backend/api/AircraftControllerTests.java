@@ -29,16 +29,16 @@ class AircraftControllerTests {
 		JdbcTemplate jdbc = mock(JdbcTemplate.class);
 		DeviceRegistry devices = mock(DeviceRegistry.class);
 		when(devices.activeKeys()).thenReturn(Map.of("AC-OWNED", new byte[32], "AC-OTHER", new byte[32]));
-		when(jdbc.queryForList(anyString(), eq(String.class), eq(OWNER))).thenReturn(List.of("AC-OWNED"));
+		when(jdbc.queryForList(anyString(), eq(String.class), eq(OWNER), eq(false))).thenReturn(List.of("AC-OWNED"));
 		Map<String, Object> row = Map.of("id", "AC-OWNED", "missionId", UUID.randomUUID());
-		when(jdbc.query(anyString(), any(RowMapper.class), eq("AC-OWNED"), eq(OWNER))).thenReturn(List.of(row));
+		when(jdbc.query(anyString(), any(RowMapper.class), eq("AC-OWNED"), eq(OWNER), eq(false))).thenReturn(List.of(row));
 		Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("owner").build();
 
 		List<Map<String, Object>> result = new AircraftController(jdbc, devices).list(jwt);
 
 		assertEquals(List.of("AC-OWNED"), result.stream().map(item -> item.get("id")).toList());
-		verify(jdbc).queryForList(org.mockito.ArgumentMatchers.argThat(sql -> sql.contains("m.owner_id=?")), eq(String.class), eq(OWNER));
-		verify(jdbc).query(anyString(), any(RowMapper.class), eq("AC-OWNED"), eq(OWNER));
+		verify(jdbc).queryForList(org.mockito.ArgumentMatchers.argThat(sql -> sql.contains("m.owner_id=?")), eq(String.class), eq(OWNER), eq(false));
+		verify(jdbc).query(anyString(), any(RowMapper.class), eq("AC-OWNED"), eq(OWNER), eq(false));
 	}
 
 	@Test
@@ -46,12 +46,12 @@ class AircraftControllerTests {
 		JdbcTemplate jdbc = mock(JdbcTemplate.class);
 		DeviceRegistry devices = mock(DeviceRegistry.class);
 		when(devices.activeKeys()).thenReturn(Map.of("AC-OTHER", new byte[32]));
-		when(jdbc.queryForList(anyString(), eq(String.class), eq(OWNER))).thenReturn(List.of());
+		when(jdbc.queryForList(anyString(), eq(String.class), eq(OWNER), eq(false))).thenReturn(List.of());
 		Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("owner").build();
 
 		List<Map<String, Object>> result = new AircraftController(jdbc, devices).list(jwt);
 
 		assertEquals(List.of(), result);
-		verify(jdbc, never()).query(anyString(), any(RowMapper.class), any(), any());
+		verify(jdbc, never()).query(anyString(), any(RowMapper.class), any(), any(), any());
 	}
 }

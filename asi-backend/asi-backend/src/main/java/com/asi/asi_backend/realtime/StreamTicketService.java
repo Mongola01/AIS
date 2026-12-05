@@ -20,15 +20,22 @@ public class StreamTicketService {
 		this.jdbc = jdbc;
 	}
 
-	public IssuedTicket issue(UUID operatorId, UUID missionId) {
-		Integer owned = jdbc.queryForObject("SELECT COUNT(*) FROM missions WHERE id=? AND owner_id=?", Integer.class, missionId, operatorId);
+	public IssuedTicket issue(UUID operatorId, UUID missionId) { return issue(operatorId, missionId, false); }
+
+	/** @param viewAll the operator's role may read every mission (mission:view_all); otherwise only owned missions. */
+	public IssuedTicket issue(UUID operatorId, UUID missionId, boolean viewAll) {
+		Integer owned = viewAll
+			? jdbc.queryForObject("SELECT COUNT(*) FROM missions WHERE id=?", Integer.class, missionId)
+			: jdbc.queryForObject("SELECT COUNT(*) FROM missions WHERE id=? AND owner_id=?", Integer.class, missionId, operatorId);
 		if (owned == null || owned == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		Instant now = Instant.now();
 		jdbc.update("DELETE FROM stream_tickets WHERE expires_at<=CURRENT_TIMESTAMP");
 		byte[] secret = new byte[32];
 		RANDOM.nextBytes(secret);
 		String value = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
-		jdbc.update("INSERT INTO stream_tickets (token_hash,mission_id,expires_at) VALUES (?,?,?)", sha256(value), missionId, now.plusSeconds(TTL_SECONDS));
+		jdbc.update("INSERT INTO stream_tickets (token_hash,mission_id,expires_at) VALUES (?,?,?)", sha256(value), missionId,
+			// The PostgreSQL driver cannot bind java.time.Instant; OffsetDateTime maps to timestamptz.
+			java.time.OffsetDateTime.ofInstant(now.plusSeconds(TTL_SECONDS), java.time.ZoneOffset.UTC));
 		return new IssuedTicket(value, TTL_SECONDS);
 	}
 

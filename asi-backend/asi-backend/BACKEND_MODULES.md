@@ -39,12 +39,17 @@ Place search is disabled by default. For Nominatim set `ASI_GEOCODING_ENABLED=tr
 | Workflow | Routes |
 |---|---|
 | Auth | `POST /api/v1/auth/login` |
-| Missions | `POST/GET /api/v1/missions`, `GET/PUT /api/v1/missions/{id}`, `POST /{id}/validate`, `POST /{id}/submit`, `POST /{id}/assign` |
+| Missions | `POST/GET /api/v1/missions`, `GET/PUT /api/v1/missions/{id}`, `POST /{id}/validate`, `POST /{id}/submit`, `POST /{id}/assign`, `POST /{id}/cancel`. Responses add `createdAt`, `updatedAt`, `submittedAt` and `ownedByMe`. Reads are owner-only unless the role has `mission:view_all` (analysts: read-only access to every mission); writes are always owner-only |
 | Geofences | `GET/PUT /api/v1/geofences[/{id}]`, `DELETE /api/v1/geofences/{id}` |
 | Place search | `GET /api/v1/places/search?q=...` (requires `mission:view`; disabled unless `ASI_GEOCODING_ENABLED=true`) |
 | Aircraft pull | `GET /api/v1/missions/sync` with `If-None-Match` |
 | Aircraft acknowledgements | `POST /api/v1/drone/ack` |
-| Telemetry and detections | `POST /api/v1/telemetry/ingest`, `GET /api/v1/telemetry/missions/{id}[/{rf,camera,events}]` |
+| Telemetry and detections | `POST /api/v1/telemetry/ingest`, `GET /api/v1/telemetry/missions/{id}[/{rf,camera,events}]`, `POST /api/v1/telemetry/missions/{id}/rf/{detectionId}/review` (`rf:review`; records reviewer and time once, leaves classification and confidence unchanged, audited) |
+| Aircraft registry | `GET /api/v1/devices` (`mission:view`): registered aircraft IDs with last heartbeat state and count of active missions. Never returns key material |
+| Aircraft status | `GET /api/v1/aircraft` (`mission:view`): aircraft linked to readable missions, with latest telemetry and heartbeat |
+| Audit log | `GET /api/v1/audit-events?subjectType=&subjectId=&eventType=<prefix>&outcome=&before=<ISO>&limit=1-500` (`audit:view`, commanders). Newest first; `nextBefore` pages. Read-only |
+| Signing keys | `GET /api/v1/signing/keys` (public): mission and command verification public keys |
+| Health | `GET /api/v1/health` (public), `GET /api/v1/health/ready` (`mission:view`, includes database) |
 | Live stream | `wss://.../api/v1/stream?missionId={id}&ticket={single-use-ticket}` (ticket issued by authenticated `POST /api/v1/stream/ticket`; explicit allowed origin required) |
 | Emergency commands | `POST/GET /api/v1/commands` |
 | Compliance reports | `GET /api/v1/reports/{missionId}`, `POST /api/v1/reports/{missionId}/export?format=pdf|csv|json` |

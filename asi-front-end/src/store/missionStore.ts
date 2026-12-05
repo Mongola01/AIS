@@ -68,7 +68,7 @@ export const useMissionStore = create<MissionState>((set, get) => {
     return false;
   };
   const locked = (): boolean => {
-    if (get().status === 'submitted') { notify('error', 'Mission is submitted (simulated). Clear it to edit.'); return true; }
+    if (get().status === 'submitted') { notify('error', 'This mission is submitted and can no longer be edited. Clear it to plan a new mission.'); return true; }
     return false;
   };
   const commit = (next: Partial<Snapshot>) => {
@@ -134,7 +134,7 @@ export const useMissionStore = create<MissionState>((set, get) => {
     loadDemo: (kind) => {
       if (!guard('mission:create') || locked()) return;
       commit({ polygon: demoPolygon(kind), waypoints: [] }); set({ selectedId: null, draft: [] });
-      notify('info', kind === 'valid' ? 'Demo polygon loaded. Generate a survey grid.' : 'Blocked demo loaded (extends past the authorized zone). Generate a grid, then validate.');
+      notify('info', kind === 'valid' ? 'Example area loaded. Choose Generate grid to create a route.' : 'Example area crossing simulated training zone R-02 loaded. Backend validation uses authoritative geofences, which may not include this training zone.');
     },
     clearMission: () => {
       if (!guard('mission:create')) return;
@@ -164,6 +164,15 @@ export const useMissionStore = create<MissionState>((set, get) => {
           const failed = hasFailure(checks);
           set({ checks, status: transition('validating', failed ? 'draft' : 'ready') });
           notify(failed ? 'error' : 'success', failed ? 'Validation failed. Submission is blocked until issues are corrected.' : 'Local validation passed (demo mode).');
+          return;
+        }
+
+        // The backend rejects an incomplete draft with a bare 400. Stop here and name what is missing instead.
+        // (Only completeness checks are used: the local geofence checks use training zones, not real airspace.)
+        const incomplete = checks.filter((check) => (check.id === 'config' || check.id === 'coords') && check.status === 'failed');
+        if (incomplete.length) {
+          set({ checks: incomplete, status: transition('validating', 'draft') });
+          notify('error', `The mission is not complete yet: ${incomplete.map((check) => check.detail).join(' ')}`);
           return;
         }
 

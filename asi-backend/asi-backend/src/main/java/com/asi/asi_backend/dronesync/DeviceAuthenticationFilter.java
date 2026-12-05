@@ -68,6 +68,8 @@ public class DeviceAuthenticationFilter extends OncePerRequestFilter {
 			response.getWriter().write("{\"error\":\"device_authentication_failed\"}"); return;
 		}
 		if (!allow(deviceId, request.getRequestURI())) {
+			// Limits are per UTC minute: tell the aircraft when the next window opens.
+			response.setHeader("Retry-After", Long.toString(Math.max(1, 60 - (now % 60))));
 			response.setStatus(429); response.setContentType("application/json"); response.getWriter().write("{\"error\":\"too_many_requests\"}"); return;
 		}
 		try {

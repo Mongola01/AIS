@@ -28,13 +28,23 @@ async function responseError(response: Response): Promise<ApiError> {
   return new ApiError(message, response.status);
 }
 
+/**
+ * Called when an authenticated request is answered with 401: the session has expired or was revoked.
+ * The auth store registers a handler that ends the session; the token never leaves memory.
+ */
+let unauthorizedHandler: (() => void) | null = null;
+export function onUnauthorized(handler: (() => void) | null) { unauthorizedHandler = handler; }
+
 async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
   const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  if (!response.ok) throw await responseError(response);
+  if (!response.ok) {
+    if (response.status === 401 && token) unauthorizedHandler?.();
+    throw await responseError(response);
+  }
   if (response.status === 204) return undefined as T;
   const body = await response.text();
   return body ? JSON.parse(body) as T : undefined as T;
@@ -68,13 +78,31 @@ export interface MissionResponse {
   waypoints: MissionDraftPayload['waypoints'];
   params: MissionDraftPayload['params'];
   validation?: { valid?: boolean; checks?: ValidationResponse[] };
+  /** Record metadata (ISO-8601). Older backends omit these. */
+  createdAt?: string;
+  updatedAt?: string;
+  submittedAt?: string;
+  /** False when the operator can read but not change the mission (analysts see every mission). */
+  ownedByMe?: boolean;
 }
+
+/** Link state as classified by the backend from the aircraft heartbeat. */
+export type AircraftLinkState = 'connected' | 'stale' | 'disconnected' | 'unknown';
 
 export interface AircraftResponse {
   id: string;
   missionId: string | null;
   missionStatus: string | null;
   lastTelemetryAt: string | null;
+  /* Vehicle status reported by the aircraft agent (all optional: absent until the agent reports). */
+  connectionState?: AircraftLinkState | null;
+  heartbeatAt?: string | null;
+  armed?: boolean | null;
+  flightMode?: string | null;
+  gpsFix?: string | null;
+  batteryHealthy?: boolean | null;
+  failsafeFlags?: unknown[] | null;
+  altitudeReference?: string | null;
   sequence?: number;
   latitude?: number;
   longitude?: number;
@@ -127,10 +155,27 @@ export interface QueuedCommand {
   type: 'loiter' | 'rtl' | 'abort';
   status: string;
   priority: number;
+  /** Aircraft-reported reason code when status is "rejected" (see DEVICE_API.md). */
+  rejectionReason?: string | null;
   createdAt?: string;
   expiresAt?: string;
 }
 
+/** A registered aircraft identity from GET /devices. Never carries key material. */
+export interface DeviceResponse {
+  id: string; registered: boolean; connectionState: AircraftLinkState; heartbeatAt: string | null;
+  armed?: boolean | null; flightMode?: string | null; gpsFix?: string | null; batteryHealthy?: boolean | null;
+  failsafeFlags: unknown[]; activeMissions: number;
+}
+export interface AuditEvent {
+  id: string; occurredAt: string; eventType: string; subjectType: string; subjectId: string | null;
+  outcome: 'success' | 'failure' | 'denied'; actor: string | null; actorRole: string | null; correlationId: string;
+  details: Record<string, unknown>;
+}
+export interface AuditPage { events: AuditEvent[]; nextBefore: string | null }
+export interface AuditQuery { subjectType?: string; subjectId?: string; eventType?: string; outcome?: string; before?: string; limit?: number }
+export interface SigningKey { algorithm: string; purpose: string; keyId: string; publicKey: string }
+export interface SigningKeys extends Partial<SigningKey> { keys?: SigningKey[] }
 export interface StreamTicketResponse { ticket: string; expiresIn: number }
 export interface PlaceSearchResult { id: string; label: string; lat: number; lng: number; attribution: string }
 export interface ReadinessResponse { status: 'UP' | 'DOWN'; checks: { database: 'UP' | 'DOWN' } }
@@ -175,6 +220,20 @@ export const api = {
     request<CameraDetection[]>(`/telemetry/missions/${encodeURIComponent(missionId)}/camera`, {}, token),
   missionEvents: (missionId: string, token: string) =>
     request<MissionEvent[]>(`/telemetry/missions/${encodeURIComponent(missionId)}/events`, {}, token),
+  getMission: (id: string, token: string) => request<MissionResponse>(`/missions/${encodeURIComponent(id)}`, {}, token),
+  cancelMission: (id: string, token: string) =>
+    request<{ missionId: string; status: 'cancelled' }>(`/missions/${encodeURIComponent(id)}/cancel`, { method: 'POST' }, token),
+  reviewRfDetection: (missionId: string, detectionId: string, token: string) =>
+    request<RFDetection>(`/telemetry/missions/${encodeURIComponent(missionId)}/rf/${encodeURIComponent(detectionId)}/review`, { method: 'POST' }, token),
+  listDevices: (token: string) => request<DeviceResponse[]>('/devices', {}, token),
+  auditEvents: (query: AuditQuery, token: string) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== '') params.set(key, String(value));
+    const qs = params.toString();
+    return request<AuditPage>(`/audit-events${qs ? `?${qs}` : ''}`, {}, token);
+  },
+  /** Public mission-signing verification key (no authentication needed; never a private key). */
+  signingKeys: () => request<SigningKeys>('/signing/keys'),
   listGeofences: (token: string) => request<GeofenceResponse[]>('/geofences', {}, token),
   upsertGeofence: (id: string, payload: GeofenceWriteRequest, token: string) =>
     request<Record<string, unknown>>(`/geofences/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) }, token),
@@ -189,7 +248,10 @@ export const api = {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
-    if (!response.ok) throw await responseError(response);
+    if (!response.ok) {
+      if (response.status === 401) unauthorizedHandler?.();
+      throw await responseError(response);
+    }
     return response.blob();
   },
 };

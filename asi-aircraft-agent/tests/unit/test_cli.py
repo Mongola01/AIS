@@ -40,9 +40,9 @@ def test_invalid_config_exits_2_and_names_the_key(tmp_path):
 def test_unknown_config_section_exits_2(tmp_path):
     import shutil
     shutil.copy(CONFIG / "base.toml", tmp_path / "base.toml")
-    (tmp_path / "testing.toml").write_text("[commands]\nenabled = true\n")
+    (tmp_path / "testing.toml").write_text("[actuators]\nenabled = true\n")
     p = run(["--env", "testing", "--config-dir", str(tmp_path)])
-    assert p.returncode == 2 and "commands" in p.stderr
+    assert p.returncode == 2 and "actuators" in p.stderr
 
 
 def test_unknown_environment_variable_exits_2():
@@ -81,3 +81,21 @@ def test_sigint_shuts_down_cleanly_within_three_seconds():
     code, elapsed, err = _signal_shutdown(signal.SIGINT)
     assert code == 0 and elapsed < 3.0, (code, elapsed, err)
     assert "agent.stopped" in err and "Traceback" not in err
+
+
+def test_unusable_storage_exits_3_with_a_clear_message(tmp_path):
+    """Stage 5: the agent refuses to run with a corrupt database when configured to fail."""
+    import base64
+    db = tmp_path / "agent.sqlite3"
+    db.write_bytes(b"not a database" * 500)
+    key = base64.b64encode(bytes(range(32))).decode()
+    p = run(["--env", "testing", "--config-dir", str(CONFIG), "--duration", "2"], env_extra={
+        "ASI_AGENT_BACKEND__ENABLED": "true",
+        "ASI_AGENT_BACKEND__BASE_URL": "http://127.0.0.1:9",
+        "ASI_AGENT_BACKEND__ALLOW_PLAIN_HTTP_LOOPBACK": "true",
+        "ASI_AGENT_BACKEND__DEVICE_KEY_BASE64": key,
+        "ASI_AGENT_MISSION__SYNC": "false",
+        "ASI_AGENT_STORAGE__PATH": str(db),
+        "ASI_AGENT_STORAGE__ON_CORRUPTION": "fail"})
+    assert p.returncode == 3, p.stderr
+    assert "storage error (corrupt)" in p.stderr and "Traceback" not in p.stderr

@@ -73,7 +73,7 @@ export function MapUtilities() {
     {location ? <><Circle center={[location.lat, location.lng]} radius={location.accuracy} pathOptions={{ color: '#60A5FA', fillColor: '#60A5FA', fillOpacity: 0.08, weight: 1 }} />
       <CircleMarker center={[location.lat, location.lng]} radius={6} pathOptions={{ color: '#fff', fillColor: '#2563EB', fillOpacity: 1, weight: 2 }} /></> : null}
     {selectedPlace ? <Marker position={[selectedPlace.lat, selectedPlace.lng]}><Tooltip permanent>{selectedPlace.label}</Tooltip></Marker> : null}
-    <div className="map-tools" aria-label="Map tools">
+    <div className="map-tools" role="group" aria-label="Map tools">
       <form className="map-search" onSubmit={(event) => { void search(event); }} role="search">
         <label className="sr-only" htmlFor="map-place-search">Search place or coordinates</label>
         <input id="map-place-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Place or lat, lng" maxLength={150} />

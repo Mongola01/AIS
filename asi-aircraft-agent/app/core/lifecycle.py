@@ -1,11 +1,13 @@
 """Agent lifecycle: wiring, supervised tasks, and clean shutdown.
 
-Stage 3 is a read-only monitor. Per aircraft event the flow is:
+Per aircraft event the flow is:
 
     source event -> normaliser -> snapshot store -> (sampler) snapshot + status
                  -> display / JSONL recorder / structured logs
+                 -> (Stage 4, only if backend.enabled) backend service via observer
 
-Nothing is sent anywhere. There is no database, backend client or command path.
+The PX4 side stays read-only. The backend service is outbound-only HTTP; there is no
+database, no inbound server and no command path.
 """
 
 from __future__ import annotations
@@ -38,10 +40,13 @@ _SHUTDOWN_TIMEOUT_S = 5.0
 
 class Agent:
     def __init__(self, settings: Settings, source: AircraftTelemetrySource | None = None,
-                 clock: Clock | None = None, out: TextIO | None = None) -> None:
+                 clock: Clock | None = None, out: TextIO | None = None,
+                 backend: Any = None) -> None:
         self.settings = settings
         self.clock = clock or SystemClock()
-        self.source = source or MavsdkSource(settings.px4, self.clock)
+        self.source = source or MavsdkSource(
+            settings.px4, self.clock,
+            flight_actions_enabled=settings.backend.enabled and settings.commands.execution_enabled)
         self.normaliser = Normaliser()
         self.store = SnapshotStore(settings.aircraft_id, self.clock,
                                    settings.telemetry.expected_rate_hz,
@@ -59,6 +64,15 @@ class Agent:
         self.observers: list[Observer] = []
         self.latest_snapshot: TelemetrySnapshot | None = None
         self.latest_status: StatusSnapshot | None = None
+        self.backend: Any = backend
+        if self.backend is None and settings.backend.enabled:
+            from app.communication.service import BackendService
+            self.backend = BackendService(settings)
+        if self.backend is not None:
+            self.observers.append(self.backend.observe)
+            attach = getattr(self.backend, "attach_source", None)
+            if callable(attach):
+                attach(self.source)
 
     # ---- control ---------------------------------------------------------------------
     def request_stop(self) -> None:
@@ -73,6 +87,10 @@ class Agent:
             asyncio.create_task(supervise("link", self._link_ticker, self._stop), name="link"),
             asyncio.create_task(supervise("sampler", self._sampler, self._stop), name="sampler"),
         ]
+        if self.backend is not None:
+            log.info("backend.enabled", **self.backend.describe())
+            for name, factory in self.backend.task_factories():
+                tasks.append(asyncio.create_task(supervise(name, factory, self._stop), name=name))
         if duration_s is not None:
             tasks.append(asyncio.create_task(self._deadline(duration_s), name="deadline"))
         try:
@@ -90,6 +108,11 @@ class Agent:
             await asyncio.wait_for(self.source.close(), timeout=_SHUTDOWN_TIMEOUT_S)
         except Exception as exc:  # noqa: BLE001 - shutdown must finish
             log.warning("agent.source_close_failed", error=f"{type(exc).__name__}: {exc}")
+        if self.backend is not None:
+            try:
+                await self.backend.close()
+            except Exception as exc:  # noqa: BLE001 - shutdown must finish
+                log.warning("agent.backend_close_failed", error=f"{type(exc).__name__}: {exc}")
         if self.recorder is not None:
             self.recorder.close()
         log.info("agent.stopped")

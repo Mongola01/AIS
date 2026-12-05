@@ -31,7 +31,7 @@ public class StreamTicketController {
 	@Operation(summary = "Create a single-use mission stream ticket")
 	public Map<String, Object> issue(@Valid @RequestBody StreamTicketRequest request, @AuthenticationPrincipal Jwt jwt) {
 		UUID operator = UUID.nameUUIDFromBytes(("asi.operator:" + jwt.getSubject().trim().toLowerCase(java.util.Locale.ROOT)).getBytes(StandardCharsets.UTF_8));
-		StreamTicketService.IssuedTicket issued = tickets.issue(operator, request.missionId());
+		StreamTicketService.IssuedTicket issued = tickets.issue(operator, request.missionId(), com.asi.asi_backend.mission.MissionAccess.canViewAll());
 		return Map.of("ticket", issued.ticket(), "expiresIn", issued.expiresIn());
 	}
 }

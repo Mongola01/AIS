@@ -6,3 +6,6 @@
 !**/.env.example
 node_modules/
 dist/
+
+# Local run logs from run-system.sh
+.run-logs/

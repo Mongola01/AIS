@@ -1,13 +1,21 @@
 import { create } from 'zustand';
 import type { CameraDetection, MissionEvent, RFDetection, TelemetryRecord } from '../types';
-import { api, type AircraftResponse, type GeofenceResponse, type MissionResponse } from '../services/api';
+import { api, type AircraftLinkState, type AircraftResponse, type DeviceResponse, type GeofenceResponse, type MissionResponse } from '../services/api';
 
-type StreamState = 'offline' | 'connecting' | 'live' | 'reconnecting' | 'authentication-error';
+/** A live vehicle-status message pushed by the backend when the aircraft agent reports. */
+export interface AircraftStatusUpdate {
+  aircraftId: string; linkState: AircraftLinkState; heartbeatAt: string | null; armed: boolean | null;
+  flightMode: string | null; gpsFix: string | null; batteryHealthy: boolean | null; failsafeFlags: unknown[];
+}
+
+export type StreamState = 'offline' | 'connecting' | 'live' | 'reconnecting' | 'authentication-error';
 
 interface OperationsState {
   aircraft: AircraftResponse[];
   missions: MissionResponse[];
   geofences: GeofenceResponse[];
+  /** Registered aircraft identities (GET /devices); null when the registry could not be read. */
+  devices: DeviceResponse[] | null;
   selectedAircraftId: string | null;
   selectedMissionId: string | null;
   telemetry: TelemetryRecord[];
@@ -15,6 +23,8 @@ interface OperationsState {
   camera: CameraDetection[];
   events: MissionEvent[];
   loading: boolean;
+  /** Epoch ms of the last successful fleet/mission list load. */
+  loadedAt: number | null;
   error: string | null;
   geofenceError: string | null;
   streamError: string | null;
@@ -30,6 +40,9 @@ interface OperationsState {
   setStreamError: (message: string | null) => void;
   applyTelemetry: (missionId: string, records: TelemetryRecord[]) => void;
   applyDetections: (missionId: string, rf: RFDetection[], camera: CameraDetection[]) => void;
+  applyAircraftStatus: (update: AircraftStatusUpdate) => void;
+  /** Replace one RF detection with the backend's updated record (after a review). */
+  replaceRfDetection: (detection: RFDetection) => void;
 }
 
 const EMPTY: TelemetryRecord[] = [];
@@ -39,6 +52,7 @@ export const useOperationsStore = create<OperationsState>((set, get) => ({
   aircraft: [],
   missions: [],
   geofences: [],
+  devices: null,
   selectedAircraftId: null,
   selectedMissionId: null,
   telemetry: EMPTY,
@@ -46,6 +60,7 @@ export const useOperationsStore = create<OperationsState>((set, get) => ({
   camera: [],
   events: [],
   loading: false,
+  loadedAt: null,
   error: null,
   geofenceError: null,
   streamError: null,
@@ -54,18 +69,19 @@ export const useOperationsStore = create<OperationsState>((set, get) => ({
   clear: () => {
     loadGeneration += 1;
     set({
-      aircraft: [], missions: [], geofences: [], selectedAircraftId: null, selectedMissionId: null,
-      telemetry: EMPTY, rf: [], camera: [], events: [], loading: false, error: null, geofenceError: null,
+      aircraft: [], missions: [], geofences: [], devices: null, selectedAircraftId: null, selectedMissionId: null,
+      telemetry: EMPTY, rf: [], camera: [], events: [], loading: false, loadedAt: null, error: null, geofenceError: null,
       streamError: null, streamState: 'offline', lastMessageAt: null,
     });
   },
   load: async (token) => {
     const generation = ++loadGeneration;
     set({ loading: true, error: null });
-    const [aircraftResult, missionsResult, geofenceResult] = await Promise.allSettled([
+    const [aircraftResult, missionsResult, geofenceResult, devicesResult] = await Promise.allSettled([
       api.listAircraft(token),
       api.listMissions(token),
       api.listGeofences(token),
+      api.listDevices(token),
     ]);
     if (generation !== loadGeneration) return;
     if (aircraftResult.status === 'rejected' || missionsResult.status === 'rejected') {
@@ -93,10 +109,13 @@ export const useOperationsStore = create<OperationsState>((set, get) => ({
       geofenceError: geofenceResult.status === 'rejected'
         ? geofenceResult.reason instanceof Error ? geofenceResult.reason.message : 'Authoritative geofences are unavailable.'
         : null,
+      devices: devicesResult.status === 'fulfilled' ? devicesResult.value : null,
       loading: false,
+      loadedAt: Date.now(),
       error: null,
     });
   },
+  replaceRfDetection: (detection) => set((state) => ({ rf: state.rf.map((item) => item.id === detection.id ? detection : item) })),
   loadGeofences: async (token) => {
     try {
       const geofences = await api.listGeofences(token);
@@ -202,6 +221,22 @@ export const useOperationsStore = create<OperationsState>((set, get) => ({
       rf: [...state.rf, ...rf].slice(-1000),
       camera: [...state.camera, ...camera].slice(-1000),
       lastMessageAt: Date.now(),
+    });
+  },
+  applyAircraftStatus: (update) => {
+    const state = get();
+    if (!state.aircraft.some((item) => item.id === update.aircraftId)) return;
+    set({
+      aircraft: state.aircraft.map((item) => {
+        if (item.id !== update.aircraftId) return item;
+        const current = item.heartbeatAt ? Date.parse(item.heartbeatAt) : Number.NEGATIVE_INFINITY;
+        const incoming = update.heartbeatAt ? Date.parse(update.heartbeatAt) : Date.now();
+        if (Number.isFinite(current) && current > incoming) return item;
+        return {
+          ...item, connectionState: update.linkState, heartbeatAt: update.heartbeatAt, armed: update.armed,
+          flightMode: update.flightMode, gpsFix: update.gpsFix, batteryHealthy: update.batteryHealthy, failsafeFlags: update.failsafeFlags,
+        };
+      }),
     });
   },
 }));

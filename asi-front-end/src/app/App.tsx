@@ -13,6 +13,8 @@ const MissionPlanning = lazy(() => import('../features/mission-planning/MissionP
 const RF = lazy(() => import('../features/rf-intelligence/RFIntelligence'));
 const History = lazy(() => import('../features/history/History'));
 const Reports = lazy(() => import('../features/reports/Reports'));
+const Fleet = lazy(() => import('../features/fleet/Fleet'));
+const Events = lazy(() => import('../features/events/Events'));
 import { Geofences, Health, Settings } from '../features/operations/OperationalPages';
 
 export default function App() {
@@ -28,12 +30,13 @@ export default function App() {
   if (stage !== 'authenticated') return <AuthFlow />;
   return (
     <BrowserRouter>
-      <Suspense fallback={<div className="content muted">Loading…</div>}>
+      <Suspense fallback={<div className="page"><p className="loading" role="status">Loading…</p></div>}>
         <Routes>
           <Route element={<Shell />}>
             <Route path="/" element={<Overview />} />
             <Route path="/live" element={<LiveOperations />} />
             <Route path="/planning" element={<MissionPlanning />} />
+            <Route path="/fleet" element={<Fleet />} /><Route path="/events" element={<Events />} />
             <Route path="/rf" element={<RF />} /><Route path="/history" element={<History />} /><Route path="/reports" element={<Reports />} />
             <Route path="/geofences" element={<Geofences />} /><Route path="/health" element={<Health />} /><Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />

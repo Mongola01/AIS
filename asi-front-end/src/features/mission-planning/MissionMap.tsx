@@ -28,22 +28,22 @@ function Overlays() {
   return (
     <>
       {DEMO_GEOFENCES.map((g) => g.shape === 'circle' && g.center && g.radiusM !== undefined ? (
-        <Circle key={g.id} center={g.center} radius={g.radiusM} pathOptions={{ color: '#F43F5E', weight: 2, fillOpacity: 0.15 }}>
-          <Tooltip sticky>RESTRICTED • R-02 · DEMO / SIMULATED</Tooltip></Circle>
+        <Circle key={g.id} center={g.center} radius={g.radiusM} pathOptions={{ color: '#6b3fa0', weight: 2, dashArray: '8 4', fillOpacity: 0.08 }}>
+          <Tooltip sticky>Training zone R-02 (simulated) · not used by backend validation</Tooltip></Circle>
       ) : (
-        <Polygon key={g.id} positions={g.points} pathOptions={{ color: '#38BDF8', weight: 1.5, dashArray: '6 6', fill: false }}>
-          <Tooltip sticky>{g.name}</Tooltip></Polygon>
+        <Polygon key={g.id} positions={g.points} pathOptions={{ color: '#6b3fa0', weight: 1.5, dashArray: '6 6', fill: false }}>
+          <Tooltip sticky>{g.name} (simulated training zone)</Tooltip></Polygon>
       ))}
       {DEMO_HOTSPOTS.map((h) => (
-        <Circle key={h.id} center={h.center} radius={h.radiusM} pathOptions={{ color: '#F59E0B', weight: 1, dashArray: '2 4', fillOpacity: 0.1 }}>
-          <Tooltip sticky>{h.label}</Tooltip></Circle>))}
+        <Circle key={h.id} center={h.center} radius={h.radiusM} pathOptions={{ color: '#6b3fa0', weight: 1, dashArray: '2 4', fillOpacity: 0.06 }}>
+          <Tooltip sticky>{h.label} (simulated)</Tooltip></Circle>))}
     </>
   );
 }
 const StaticOverlays = memo(Overlays);
 export const DemoOverlays = StaticOverlays;
 
-export function MissionMap() {
+export function MissionMap({ showTraining = false }: { showTraining?: boolean }) {
   const { polygon, draft, waypoints, selectedId, checks, tool } = useMissionStore();
   const geofences = useOperationsStore((s) => s.geofences);
   const geofenceError = useOperationsStore((s) => s.geofenceError);
@@ -63,15 +63,16 @@ export function MissionMap() {
         <Clicks />
         <MapUtilities />
         <BackendGeofences />
-        <StaticOverlays />
-        {polygon.length >= 3 ? <Polygon positions={polygon} pathOptions={{ color: '#22D3EE', weight: 2, fillOpacity: 0.08 }}><Tooltip sticky>Survey polygon · {polygon.length} vertices</Tooltip></Polygon> : null}
-        {draft.length ? <Polyline positions={draft} pathOptions={{ color: '#22D3EE', dashArray: '4 4' }} /> : null}
-        {draft.map((p, i) => <CircleMarker key={i} center={p} radius={4} pathOptions={{ color: '#22D3EE' }} />)}
+        {showTraining ? <StaticOverlays /> : null}
+        {polygon.length >= 3 ? <Polygon positions={polygon} pathOptions={{ color: '#1c5bb8', weight: 2, fillOpacity: 0.08 }}><Tooltip sticky>Survey polygon · {polygon.length} vertices</Tooltip></Polygon> : null}
+        {draft.length ? <Polyline positions={draft} pathOptions={{ color: '#1c5bb8', dashArray: '4 4' }} /> : null}
+        {draft.map((p, i) => <CircleMarker key={i} center={p} radius={4} pathOptions={{ color: '#1c5bb8' }} />)}
         {waypoints.slice(1).map((w, i) => {
           const findings = routeAnalysis.findings.filter((finding) => finding.segment === i + 1);
           const color = failed.has(w.id) || failed.has(waypoints[i].id) || findings.some((finding) => finding.type !== 'authorized-boundary')
-            ? '#F43F5E' : findings.length ? '#F59E0B' : '#22D3EE';
-          return <Polyline key={w.id} positions={[route[i], route[i + 1]]} pathOptions={{ color, weight: 3 }} />;
+            ? '#c4314b' : findings.length ? '#a86400' : '#1c5bb8';
+          const dashArray = color === '#1c5bb8' ? undefined : '8 5';
+          return <Polyline key={w.id} positions={[route[i], route[i + 1]]} pathOptions={{ color, weight: 3, dashArray }} />;
         })}
         {waypoints.map((w, i) => (
           <Marker key={w.id} position={[w.lat, w.lng]} draggable={tool === 'select'}
@@ -81,7 +82,7 @@ export function MissionMap() {
               dragend: (e) => { const ll = (e.target as L.Marker).getLatLng(); useMissionStore.getState().moveWaypoint(w.id, { lat: ll.lat, lng: ll.lng }); },
             }} />))}
       </MapContainer>
-      <div className="map-badge">SCHEMATIC DEMO · NOT FOR NAVIGATION</div>
+      <div className="map-badge">Planning map · Not for navigation</div>
       {tileErr ? <div className="map-warn" role="status">Some map tiles failed to load (offline or blocked). Planning tools still work.</div> : null}
     </div>
   );

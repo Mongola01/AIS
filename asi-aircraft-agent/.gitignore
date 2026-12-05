@@ -14,3 +14,6 @@ dist/
 build/
 *.egg-info/
 .ruff_cache/
+
+# Stage 5 agent database (outbox, loss ledger)
+data/

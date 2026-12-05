@@ -1,0 +1,96 @@
+2026-12-04T23:26:58.238380Z [info     ] config.loaded                  aircraft_id=asi-drone-001 environment=simulation
+2026-12-04T23:26:58.467959Z [info     ] storage.opened                 aircraft_id=asi-drone-001 created=True integrity=ok path=/tmp/claude-1000/s/106041259161/scratchpad/stage6-agent-abort.sqlite3 quarantined_to=None schema_from=0 schema_to=2
+2026-12-04T23:26:58.562120Z [info     ] agent.starting                 aircraft_id=asi-drone-001 environment=simulation mode=read-only source=mavsdk uri=udpin://0.0.0.0:14540
+2026-12-04T23:26:58.562825Z [info     ] backend.enabled                aircraft_id=asi-drone-001 base_url=http://127.0.0.1:8080 command_execution=True command_key_ids=['asi-local-a4beb6457515-cmd'] device_id=asi-drone-001 events=True mission_sync=True status=True storage=/tmp/claude-1000/s/106041259161/scratchpad/stage6-agent-abort.sqlite3 telemetry=True trusted_key_ids=['asi-local-a4beb6457515']
+[34m[01:26:58|Info ] [0mMAVSDK version: v4.3.0 (mavsdk_impl.cpp:62)
+2026-12-04T23:26:58.745581Z [info     ] px4.connecting                 aircraft_id=asi-drone-001 component_id=195 mavsdk_version=v4.3.0 system_id=1 uri=udpin://0.0.0.0:14540
+[34m[01:26:58|Info ] [0mNew system on: 127.0.0.1:14580 (system ID: 1) (udp_connection.cpp:283)
+[32m[01:26:58|Debug] [0mComponent Autopilot (component ID: 1) added. (system_impl.cpp:533)
+2026-12-04T23:26:58.758600Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/signing/keys "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:26:58.763929Z [info     ] mission.key_trusted            aircraft_id=asi-drone-001 key_id=asi-local-a4beb6457515 purpose=mission source=fetched
+2026-12-04T23:26:58.764501Z [info     ] mission.key_trusted            aircraft_id=asi-drone-001 key_id=asi-local-a4beb6457515-cmd purpose=command source=fetched
+[32m[01:26:58|Debug] [0mDiscovered component Autopilot (system ID: 1, component ID: 1) (system_impl.cpp:663)
+2026-12-04T23:26:58.777933Z [info     ] px4.autopilot_found            aircraft_id=asi-drone-001 system_id=1
+2026-12-04T23:26:58.825997Z [warning  ] px4.flight_actions_enabled     aircraft_id=asi-drone-001 allowed=hold,return_to_launch
+2026-12-04T23:26:58.969443Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:26:58.975350Z [info     ] mission.verified               aircraft_id=asi-drone-001 assignment_expires_at=2026-12-05T23:26:57.247348+00:00 key_id=asi-local-a4beb6457515 mission_id=caec37de-fec9-4832-bc82-4c38792292d3 replaced_version=None version=3 waypoints=2
+2026-12-04T23:26:59.360380Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:26:59.359597+00:00 from_state=connecting reason=sdk_connected subject=link to_state=connected transition_id=9e2e4903-90e3-43f3-aca9-e4732aba32bb
+2026-12-04T23:26:59.906405Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:00.805114Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:02.163060Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:03.049291Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:05.329212Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:05.438741Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:07.139801Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:07.571650Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:08.736627Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+[32m[01:27:08|Debug] [0mComponent Ground station (component ID: 190) added. (system_impl.cpp:533)
+[32m[01:27:08|Debug] [0mDiscovered component Ground station (system ID: 245, component ID: 190) (system_impl.cpp:663)
+2026-12-04T23:27:09.863160Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:10.594946Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:27:10.593962+00:00 from_state=disarmed reason=None subject=armed to_state=armed transition_id=8214face-9131-44c5-a8d0-909459818835
+2026-12-04T23:27:10.595891Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:27:10.593962+00:00 from_state=HOLD reason=None subject=flight_mode to_state=TAKEOFF transition_id=8a539a0c-72be-4dd9-a511-fcac91e92945
+2026-12-04T23:27:12.023556Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:12.189943Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:12.601531Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:27:12.600874+00:00 from_state=ON_GROUND reason=None subject=landed_state to_state=TAKING_OFF transition_id=1db726d0-f3de-4d76-9eb6-d14df4fa7a60
+2026-12-04T23:27:14.397236Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:14.564269Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:15.215528Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:16.855491Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:18.406887Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:19.080135Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:21.545596Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:21.901376Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:21.942534Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:23.913806Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:25.141245Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:26.197150Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:28.375543Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:28.607041Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:29.132137Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:30.652307Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:27:30.650649+00:00 from_state=TAKEOFF reason=None subject=flight_mode to_state=HOLD transition_id=32332304-08a7-4ea6-a970-8a88f0cb7cda
+2026-12-04T23:27:30.653221Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:27:30.650649+00:00 from_state=TAKING_OFF reason=None subject=landed_state to_state=IN_AIR transition_id=d7eb01c6-08c8-40b5-818c-70846fe0cd7f
+2026-12-04T23:27:30.845906Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:31.694211Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:31.701967Z [info     ] command.received               aircraft_id=asi-drone-001 command_id=c430d1ec-af7b-4897-9677-2f944a4a1320 mission_id=caec37de-fec9-4832-bc82-4c38792292d3 type=abort
+2026-12-04T23:27:31.706147Z [warning  ] command.executing              action=return_to_launch aircraft_id=asi-drone-001 command_id=c430d1ec-af7b-4897-9677-2f944a4a1320 type=abort
+[34m[01:27:31|Info ] [0mHeartbeats from system 245 timed out (system_impl.cpp:438)
+2026-12-04T23:27:32.662725Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:27:32.660603+00:00 from_state=HOLD reason=None subject=flight_mode to_state=RETURN_TO_LAUNCH transition_id=71b80ab9-f8f5-475f-9fc7-f7388e2677ac
+2026-12-04T23:27:32.666608Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:27:32.660603+00:00 from_state=IN_AIR reason=None subject=landed_state to_state=LANDING transition_id=10668a7c-00d0-4005-bbd2-fe8626354490
+2026-12-04T23:27:32.722741Z [warning  ] mission.aborted_by_command     aircraft_id=asi-drone-001 mission_id=caec37de-fec9-4832-bc82-4c38792292d3 was_held=True
+2026-12-04T23:27:32.726226Z [info     ] command.succeeded              aircraft_id=asi-drone-001 command_id=c430d1ec-af7b-4897-9677-2f944a4a1320 detail='flight mode RETURN_TO_LAUNCH' mission_id=caec37de-fec9-4832-bc82-4c38792292d3 reason=confirmed type=abort
+2026-12-04T23:27:33.118842Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/ack "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:33.122453Z [info     ] command.acks_sent              acknowledged=1 aircraft_id=asi-drone-001 rejected=0
+2026-12-04T23:27:33.249115Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:34.991881Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:35.481080Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:36.260155Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:37.785029Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:38.274157Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+[32m[01:27:39|Debug] [0mDiscovered component Ground station (system ID: 245, component ID: 190) (system_impl.cpp:663)
+2026-12-04T23:27:40.021987Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:41.446399Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:42.259429Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:43.549492Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:44.617948Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:44.719440Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:46.854115Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:47.893062Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:49.144698Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:50.640930Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:51.063893Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:51.427855Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:53.658432Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:54.248230Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:56.072323Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:56.725260Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:27:56.724391+00:00 from_state=LANDING reason=None subject=landed_state to_state=ON_GROUND transition_id=a664f0a0-fd45-49a1-92a3-e3006ceb8435
+2026-12-04T23:27:57.504595Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:27:57.903388Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:58.485493Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:27:58.631607Z [info     ] backend.summary                aircraft_id=asi-drone-001 commands={'received': 1, 'duplicates': 0, 'succeeded': 1, 'failed': 0, 'rejected': 0, 'expired': 0, 'dropped_queue_full': 0, 'acks_sent': 1, 'execution_enabled': True} events={'accepted': 9, 'duplicate': 0, 'rejected': 0} http={'requests': 56, 'ok': 56, 'auth_failures': 0, 'rate_limited': 0, 'transient': 0, 'clock_corrections': 0} mapping={'records': 60, 'skipped_no_position': 0, 'skipped_no_altitude': 0, 'out_of_range_nulled': {}} missions_held=[] staging={'staged': 69, 'persisted': 69, 'duplicates': 0, 'refused': 0, 'evicted': 0, 'dropped_staging_full': 0, 'storage_errors': 0, 'in_memory': 0} status={'sent': 9, 'failed': 0} storage={'outbox': {'command_ack': {'delivered': 1}}, 'losses': {}, 'db_bytes': 61440} telemetry={'accepted': 60, 'duplicate': 0, 'rejected': 0, 'reject_reasons': {}}
+2026-12-04T23:27:58.730590Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:27:58.730099+00:00 from_state=armed reason=None subject=armed to_state=disarmed transition_id=f29f5111-8760-435b-b119-3209eb04aea4
+2026-12-04T23:27:58.731241Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:27:58.730099+00:00 from_state=RETURN_TO_LAUNCH reason=None subject=flight_mode to_state=HOLD transition_id=b20182f0-2cfc-4228-ae72-fe7654b9ef6f
+2026-12-04T23:28:00.437691Z [info     ] agent.stopping                 aircraft_id=asi-drone-001
+2026-12-04T23:28:01.020138Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:28:01.250552Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:28:01.255548Z [info     ] backend.summary                aircraft_id=asi-drone-001 commands={'received': 1, 'duplicates': 0, 'succeeded': 1, 'failed': 0, 'rejected': 0, 'expired': 0, 'dropped_queue_full': 0, 'acks_sent': 1, 'execution_enabled': True} events={'accepted': 11, 'duplicate': 0, 'rejected': 0} http={'requests': 58, 'ok': 58, 'auth_failures': 0, 'rate_limited': 0, 'transient': 0, 'clock_corrections': 0} mapping={'records': 62, 'skipped_no_position': 0, 'skipped_no_altitude': 0, 'out_of_range_nulled': {}} missions_held=[] staging={'staged': 73, 'persisted': 73, 'duplicates': 0, 'refused': 0, 'evicted': 0, 'dropped_staging_full': 0, 'storage_errors': 0, 'in_memory': 0} status={'sent': 10, 'failed': 0} storage={'outbox': {'command_ack': {'delivered': 1}}, 'losses': {}, 'db_bytes': 61440} telemetry={'accepted': 62, 'duplicate': 0, 'rejected': 0, 'reject_reasons': {}}
+2026-12-04T23:28:01.261125Z [info     ] agent.stopped                  aircraft_id=asi-drone-001

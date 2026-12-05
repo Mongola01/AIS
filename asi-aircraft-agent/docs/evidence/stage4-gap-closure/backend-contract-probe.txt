@@ -1,0 +1,20 @@
+# Backend started with the user's command only (.env; no ASI_DEVICE_KEYS_FILE, no ASI_MISSION_ED25519_PUBLIC_KEY_BASE64)
+device id length 13 key bytes 32
+signing/keys: 200 {} {"keyId":"asi-local-a4beb6457515","algorithm":"Ed25519","publicKey":"<spki>"}
+ingest null-mission nullable: 200 {} {"duplicates":0,"records":[{"type":"telemetry","index":0,"id":1796422864152,"status":"accepted"},{"type":"telemetry","index":1,"id":1796422864153,"status":"rejected","reason":"invalid_heading"},{"type":"event","index":0,"id":"5e61da6a-32a8-4684-b53d-0d7c2319a3a9","status":"accepted"}],"accepted":true,"rfInserted":0,"cameraInserted":0,"telemetryInserted":1}
+ingest same body again (dup): 200 {} {"duplicates":1,"records":[{"type":"telemetry","index":0,"id":1796422864152,"status":"duplicate"},{"type":"telemetry","index":1,"id":1796422864153,"status":"rejected","reason":"invalid_heading"},{"type":"event","index":0,"id":"5e61da6a-32a8-4684-b53d-0d7c2319a3a9","status":"duplicate"}],"accepted":true,"rfInserted":0,"cameraInserted":0,"telemetryInserted":0}
+nonce replay: 401 {'x-server-time': '1796422864'} {"error":"device_authentication_failed"}
+wrong key: 401 {'x-server-time': '1796422865'} {"error":"device_authentication_failed"}
+ts skew -120s: 401 {'x-server-time': '1796422865'} {"error":"device_authentication_failed"}
+bad container: 400 {} {"error":"invalid_request"}
+unassigned mission: 403 {} {"error":"request_rejected"}
+status: 200 {} {"accepted":true}
+status nulls: 200 {} {"accepted":true}
+status unknown field: 400 {} {"error":"invalid_request"}
+sync: 200 {'etag': '"6b1d8133010539c481074b8b4829b788f50d638565287529dc85c6cc750341ec"'} {"missionUpdates":[{"status":"cancelled","id":"4344ae71-820b-4ed7-bcbd-d87a9b39d5c7","version":4},{"status":"cancelled","id":"37876ea6-ba1d-4385-b552-ba108a231482","version":4}],"missions":[],"commands":[]}
+sync If-None-Match: 304 {'etag': '"6b1d8133010539c481074b8b4829b788f50d638565287529dc85c6cc750341ec"'} 
+
+# GET /api/v1/aircraft
+aircraft: 200 [{"id":"asi-drone-001","missionId":"37876ea6-ba1d-4385-b552-ba108a231482","missionStatus":"cancelled","lastTelemetryAt":"2026-12-04T22:21:04.152Z","connectionState":"unknown","heartbeatAt":"2026-12-04T22:21:06.965158Z","armed":null,"flightMode":null,"gpsFix":null,"batteryHealthy":null,"failsafeFlags
+
+# rate limit: request 63 -> 429 Retry-After: 21 {"error":"too_many_requests"}

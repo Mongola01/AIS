@@ -7,14 +7,17 @@ import type { CameraDetection, LatLng, RFDetection, TelemetryRecord } from '../.
 import { toRuns } from './offlineSync';
 import { MapUtilities } from '../mission-planning/MapUtilities';
 import { analyzeRouteGeofences } from '../mission-planning/geofenceAnalysis';
+import { aircraftStatus, ago, type LinkStatus } from '../../utils/status';
 
-function aircraftIcon(heading: number, selected: boolean, stale: boolean, warning: boolean) {
-  const color = stale ? '#94a3b8' : warning ? '#f59e0b' : selected ? '#38bdf8' : '#22c55e';
+/** Marker colour AND glyph change with status: hollow triangle = not current, so state never relies on colour alone. */
+function aircraftIcon(heading: number, selected: boolean, status: LinkStatus) {
+  const current = status === 'connected' || status === 'degraded';
+  const color = !current ? '#586577' : status === 'degraded' ? '#a86400' : selected ? '#1c5bb8' : '#17703f';
   return L.divIcon({
-    className: 'ops-aircraft-icon',
+    className: `ops-aircraft-icon${selected ? ' selected' : ''}`,
     iconSize: [30, 30],
     iconAnchor: [15, 15],
-    html: `<span style="transform:rotate(${Math.round(heading)}deg);color:${color}">▲</span>`,
+    html: `<span style="transform:rotate(${Math.round(heading)}deg);color:${color}">${current ? '▲' : '△'}</span>`,
   });
 }
 
@@ -96,7 +99,7 @@ export function OperationsMap({ aircraft, selectedAircraftId, onSelectAircraft, 
         {showGeofences && geofences.map((zone) => {
           const restricted = zone.type === 'restricted';
           const style = {
-            color: restricted ? '#ef4444' : '#22c55e',
+            color: restricted ? '#c4314b' : '#1f8a4c',
             weight: zone.authoritative ? 2 : 1,
             dashArray: zone.authoritative ? undefined : '6 5',
             fillOpacity: 0.1,
@@ -110,45 +113,45 @@ export function OperationsMap({ aircraft, selectedAircraftId, onSelectAircraft, 
           }
           return null;
         })}
-        {showWaypoints && mission?.polygon.length ? <Polygon positions={mission.polygon} pathOptions={{ color: '#38bdf8', weight: 1, dashArray: '4 6', fillOpacity: 0 }}>
+        {showWaypoints && mission?.polygon.length ? <Polygon positions={mission.polygon} pathOptions={{ color: '#1c5bb8', weight: 1.5, dashArray: '4 6', fillOpacity: 0.04 }}>
           <Tooltip>Mission boundary · backend submitted plan</Tooltip>
         </Polygon> : null}
         {showWaypoints && planned.slice(1).map((point, index) => {
           const findings = routeAnalysis.findings.filter((finding) => finding.segment === index + 1);
-          const color = findings.some((finding) => finding.type !== 'authorized-boundary') ? '#ef4444' : findings.length ? '#f59e0b' : '#94a3b8';
+          const color = findings.some((finding) => finding.type !== 'authorized-boundary') ? '#c4314b' : findings.length ? '#a86400' : '#586577';
           return <Polyline key={`planned-${index}`} positions={[planned[index], point]} pathOptions={{ color, weight: 3, dashArray: '3 7' }} />;
         })}
         {showWaypoints && mission?.waypoints.map((point, index) => <Circle key={point.id} center={[point.lat, point.lng]} radius={12}
-          pathOptions={{ color: '#cbd5e1', fillColor: '#111d28', fillOpacity: 1, weight: 2 }}>
+          pathOptions={{ color: '#1c5bb8', fillColor: '#ffffff', fillOpacity: 1, weight: 2 }}>
           <Tooltip>Waypoint {index + 1} · {point.altitude} m</Tooltip>
         </Circle>)}
         {showTracks && actualRuns.map((run, index) => <Polyline key={`${run.source}-${index}`} positions={run.pts}
           pathOptions={run.source === 'recovered'
-            ? { color: '#f59e0b', weight: 3, dashArray: '6 6' }
-            : run.source === 'historical' ? { color: '#64748b', weight: 2 } : { color: '#38bdf8', weight: 4 }} />)}
+            ? { color: '#d08a00', weight: 3, dashArray: '6 6' }
+            : run.source === 'historical' ? { color: '#586577', weight: 2 } : { color: '#1c8fd6', weight: 4 }} />)}
         {showDetections && rf.map((detection) => <CircleMarker key={`rf-${detection.id}`} center={[detection.lat, detection.lng]} radius={7}
-          pathOptions={{ color: '#f59e0b', fillColor: '#f59e0b', fillOpacity: 0.65 }}>
-          <Tooltip>{detection.id} · {detection.freqMHz} MHz · {detection.dbm} dBm</Tooltip>
+          pathOptions={{ color: '#7a4a00', fillColor: '#e0a526', fillOpacity: 0.8, weight: 1.5 }}>
+          <Tooltip>RF · {detection.freqMHz} MHz · {detection.dbm} dBm · {detection.status === 'reviewed' ? 'reviewed' : 'unverified'}</Tooltip>
         </CircleMarker>)}
         {showDetections && camera.map((detection) => <CircleMarker key={`camera-${detection.id}`} center={[detection.lat, detection.lng]} radius={7}
-          pathOptions={{ color: '#c084fc', fillColor: '#c084fc', fillOpacity: 0.75 }}>
-          <Tooltip>{detection.label} · {Math.round(detection.confidence * 100)}% confidence</Tooltip>
+          pathOptions={{ color: '#4b2a75', fillColor: '#9b6fd0', fillOpacity: 0.85, weight: 1.5 }}>
+          <Tooltip>Camera · {detection.label} · model confidence {Math.round(detection.confidence * 100)}% · unverified</Tooltip>
         </CircleMarker>)}
         {showAircraft && aircraft.map((item) => {
           if (item.latitude == null || item.longitude == null) return null;
-          const timestamp = item.lastTelemetryAt ? Date.parse(item.lastTelemetryAt) : NaN;
-          const stale = !Number.isFinite(timestamp) || Date.now() - timestamp > 30_000;
+          const status = aircraftStatus(item);
+          const current = status.status === 'connected' || status.status === 'degraded';
           return <Marker key={item.id} position={[item.latitude, item.longitude]}
-            icon={aircraftIcon(item.headingDeg ?? 0, item.id === selectedAircraftId, stale, item.batteryPct != null && item.batteryPct <= 20)}
-            eventHandlers={{ click: () => onSelectAircraft(item.id) }}>
-            <Tooltip permanent direction="right">{item.id}{stale ? ' · STALE' : ' · LIVE'}</Tooltip>
+            icon={aircraftIcon(item.headingDeg ?? 0, item.id === selectedAircraftId, status.status)}
+            eventHandlers={{ click: () => onSelectAircraft(item.id) }} title={`${item.id}: ${status.label}`} alt={`${item.id}: ${status.label}`}>
+            <Tooltip permanent direction="right">{item.id} · {status.label}{current ? '' : ` · last position ${ago(item.lastTelemetryAt)}`}</Tooltip>
           </Marker>;
         })}
         {bounds.length > 0 && !hasSelectedFix && missionBounds.length <= 1 ? <FitFleet points={bounds} request={fleetFitRequest} /> : null}
       </MapContainer>
       <div className="ops-layer-tools" role="group" aria-label="Map overlays">
         <button aria-pressed={showAircraft} onClick={() => setShowAircraft(!showAircraft)}>Aircraft</button>
-        <button aria-pressed={showWaypoints} onClick={() => setShowWaypoints(!showWaypoints)}>Waypoints / plan</button>
+        <button aria-pressed={showWaypoints} onClick={() => setShowWaypoints(!showWaypoints)}>Planned route</button>
         <button aria-pressed={showGeofences} onClick={() => setShowGeofences(!showGeofences)}>Geofences</button>
         <button aria-pressed={showTracks} onClick={() => setShowTracks(!showTracks)}>Flight paths</button>
         <button aria-pressed={showDetections} onClick={() => setShowDetections(!showDetections)}>Detections</button>
@@ -156,16 +159,18 @@ export function OperationsMap({ aircraft, selectedAircraftId, onSelectAircraft, 
         <button onClick={() => setMissionFitRequest((n) => n + 1)} disabled={missionBounds.length < 2}>Fit mission</button>
         <button onClick={() => setFleetFitRequest((n) => n + 1)} disabled={!bounds.length}>Fit aircraft</button>
       </div>
-      <div className="ops-map-legend" aria-label="Map legend">
+      <div className="ops-map-legend" role="group" aria-label="Map legend">
+        <span><b aria-hidden style={{ color: '#17703f' }}>▲</b> Current</span>
+        <span><b aria-hidden style={{ color: '#586577' }}>△</b> Stale / last known</span>
         <span><i className="legend-live" /> Live track</span>
+        <span><i className="legend-recovered" /> Recovered after outage</span>
         <span><i className="legend-plan" /> Planned route</span>
         <span><i className="legend-zone" /> Authoritative zone</span>
         <span><i className="legend-zone legend-unverified" /> Non-authoritative zone</span>
         <span><i className="legend-zone legend-restricted" /> Restricted zone</span>
       </div>
-      {routeAnalysis.status !== 'known' ? <div className="map-warn" role="status">{routeAnalysis.message}</div> : null}
       {tileErr ? <div className="map-warn" role="status">Some map tiles failed to load. Aircraft tracking remains available.</div> : null}
-      <div className="map-badge">LIVE BACKEND DATA · NOT FOR NAVIGATION</div>
+      <div className="map-badge">Backend data · Not for navigation</div>
     </div>
   );
 }

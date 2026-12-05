@@ -1,0 +1,62 @@
+23:24:29 operator: create + submit + assign mission
+draft: 200 {"name":"Mission 8a8ab7b5","validation":{"checks":[{"detail":"Route, survey area, and RF bands are complete."
+assign: 200 {"missionId":"8a8ab7b5-22f5-4ab7-88cd-36fdc8e30e60","aircraftId":"asi-drone-001","status":"assigned"}
+mission 8a8ab7b5-22f5-4ab7-88cd-36fdc8e30e60
+23:24:32 === A: execution DISABLED (default) ===
+mode=HOLD armed=False in_air=False alt=0.0
+23:24:46 operator: rtl
+    command: 200 {"missionId":"8a8ab7b5-22f5-4ab7-88cd-36fdc8e30e60","aircraftId":"asi-drone-001","type":"rtl","id":"934aaed7-962a-47d9-9333-6f31bc6ad83a","status":"queued","priority":10}
+23:24:55 backend commands now:
+    rtl|rejected|execution_disabled
+23:25:00 agent A exit=0
+mode=HOLD armed=False in_air=False alt=0.0
+23:25:04 === B: execution ENABLED ===
+23:25:14 B1 on the ground, disarmed
+23:25:14 operator: loiter
+    command: 200 {"missionId":"8a8ab7b5-22f5-4ab7-88cd-36fdc8e30e60","aircraftId":"asi-drone-001","type":"loiter","id":"80fddff8-e7e4-4dea-a1be-a0fdada42c1c","status":"queued","priority":8}
+23:25:24 backend commands now:
+    loiter|rejected|not_armed
+23:25:24 B2 pilot harness: arm + takeoff (SIH)
+airborne alt 15.0
+mode=TAKEOFF armed=True in_air=True alt=18.4
+23:25:44 operator: loiter
+    command: 200 {"missionId":"8a8ab7b5-22f5-4ab7-88cd-36fdc8e30e60","aircraftId":"asi-drone-001","type":"loiter","id":"ea81d580-4ccf-414e-b559-c6db6d45839f","status":"queued","priority":8}
+23:25:53 backend commands now:
+    loiter|acknowledged|
+mode=HOLD armed=True in_air=True alt=20.0
+23:25:56 operator: rtl
+    command: 200 {"missionId":"8a8ab7b5-22f5-4ab7-88cd-36fdc8e30e60","aircraftId":"asi-drone-001","type":"rtl","id":"d21ae256-577d-4c11-8d07-c0eddb4c0613","status":"queued","priority":10}
+23:26:03 backend commands now:
+    rtl|acknowledged|
+23:26:03 B3 loiter during return
+23:26:03 operator: loiter
+    command: 200 {"missionId":"8a8ab7b5-22f5-4ab7-88cd-36fdc8e30e60","aircraftId":"asi-drone-001","type":"loiter","id":"5787ff0e-e02a-4afe-ae05-18460593f828","status":"queued","priority":8}
+23:26:10 backend commands now:
+    loiter|rejected|would_override_return
+mode=RETURN_TO_LAUNCH armed=True in_air=True alt=3.4
+23:26:14 B4 wait for landing + auto-disarm
+mode=HOLD armed=False in_air=False alt=0.4
+23:26:29 operator: abort
+    command: 200 {"missionId":"8a8ab7b5-22f5-4ab7-88cd-36fdc8e30e60","aircraftId":"asi-drone-001","type":"abort","id":"29f3b096-7383-4c16-ae2f-cd00213450cb","status":"queued","priority":10}
+23:26:39 backend commands now:
+    abort|acknowledged|
+23:26:39 mission status: aborted
+23:26:40 agent B exit=0
+--- backend commands ---
+rtl|rejected|execution_disabled
+loiter|rejected|not_armed
+loiter|acknowledged|
+rtl|acknowledged|
+loiter|rejected|would_override_return
+abort|acknowledged|
+--- agent command records ---
+934aaed7 rtl rejected execution_disabled received->validated->rejected
+80fddff8 loiter rejected not_armed received->validated->rejected
+ea81d580 loiter succeeded confirmed received->validated->accepted->executing->succeeded
+d21ae256 rtl succeeded confirmed received->validated->accepted->executing->succeeded
+5787ff0e loiter rejected would_override_return received->validated->rejected
+29f3b096 abort succeeded disarmed_mission_dropped received->validated->accepted->executing->succeeded
+outbox: [('command_ack', 'delivered', 6)]
+--- secrets in agent logs/db? ---
+/tmp/claude-1000/s/106041259161/scratchpad/stage6-agentA.log:0
+/tmp/claude-1000/s/106041259161/scratchpad/stage6-agentB.log:0

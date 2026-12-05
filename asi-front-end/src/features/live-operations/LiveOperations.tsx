@@ -1,118 +1,246 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Activity, AlertTriangle, Battery, CircleDot, Clock3, MapPin, Plane, Radio, Signal, Wifi, WifiOff } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { MapPin, Plane, Route } from 'lucide-react';
 import { LiveMap } from './LiveMap';
 import { OperationsMap } from './OperationsMap';
+import { TelemetryGrid, STATUS_LABEL } from './Telemetry';
 import { useOperationalStream } from './useOperationalStream';
+import { COMMAND_EFFECT, COMMAND_LABEL, COMMAND_STEPS, commandStatus, isCommandPending, rejectionText } from './commandText';
 import { ConfirmDialog } from '../../components/modals/ConfirmDialog';
+import { Alert, DemoLabel, EmptyState, Panel, StatusBadge } from '../../components/ui';
 import { useLiveStore, type Command } from '../../store/liveStore';
 import { useOperationsStore } from '../../store/operationsStore';
 import { useAuthStore } from '../../store/authStore';
-import { hasPermission, ROLE_LABEL } from '../../services/permissions';
-import { api } from '../../services/api';
-import { fmtUtc } from '../../utils/format';
+import { hasPermission } from '../../services/permissions';
+import { api, type AircraftResponse, type QueuedCommand } from '../../services/api';
 import { haversine } from '../../utils/geo';
 import type { LatLng } from '../../types';
 import { analyzeRouteGeofences } from '../mission-planning/geofenceAnalysis';
 import { RouteGeofenceWarnings } from '../mission-planning/BackendGeofences';
+import { aircraftStatus, ago, eventLevel, failsafeText, isActiveMission, missionStatus, shortId, streamStatus, utc, type StatusView } from '../../utils/status';
+import { useNow } from '../../utils/useNow';
 
-const STALE_AFTER_MS = 30_000;
+const fixed = (value: number | null | undefined, digits: number, unit = '') =>
+  value == null || !Number.isFinite(value) ? null : `${value.toFixed(digits)}${unit}`;
 
-interface OperationsEvent {
-  id: string;
-  time: number;
-  category: string;
-  severity: string;
-  text: string;
-  location?: LatLng;
-  aircraftId?: string;
+/* ------------------------------------------------------------------ Commands */
+
+function CommandLifecycle({ status }: { status: string }) {
+  const failed = status === 'rejected' || status === 'expired';
+  const reached = failed ? 1 : COMMAND_STEPS.indexOf(status as typeof COMMAND_STEPS[number]);
+  return <ol className="lifecycle" aria-label="Command progress">
+    {COMMAND_STEPS.map((step, index) => {
+      const label = step === 'acknowledged' ? 'Confirmed' : step === 'queued' ? 'Queued' : 'Delivered';
+      if (failed && index === 2) return <li key={step} className="failed">{status === 'rejected' ? 'Refused' : 'Expired'}</li>;
+      const cls = index < reached ? 'done' : index === reached ? 'current' : '';
+      return <li key={step} className={cls}>{index <= reached ? '✓ ' : ''}{label}</li>;
+    })}
+  </ol>;
 }
 
-function fresh(aircraft: { lastTelemetryAt: string | null }) {
-  const timestamp = aircraft.lastTelemetryAt ? Date.parse(aircraft.lastTelemetryAt) : NaN;
-  return Number.isFinite(timestamp) && Date.now() - timestamp <= STALE_AFTER_MS;
-}
-
-function aircraftCondition(aircraft: { lastTelemetryAt: string | null; batteryPct?: number }): 'healthy' | 'warning' | 'unknown' {
-  if (!fresh(aircraft)) return 'unknown';
-  return aircraft.batteryPct != null && aircraft.batteryPct <= 20 ? 'warning' : 'healthy';
-}
-
-function value(value: number | undefined, digits = 1, unit = '') {
-  return value == null || !Number.isFinite(value) ? 'Unavailable' : `${value.toFixed(digits)}${unit}`;
-}
-
-function BackendCommandControls({ missionId, aircraftId, status }: { missionId: string; aircraftId?: string; status: string }) {
+/**
+ * Safety commands for a backend mission. Commands are only "done" when the aircraft reports an
+ * outcome; queueing is shown as in progress, and refusals show the aircraft's reason.
+ */
+export function BackendCommandControls({ missionId, aircraftId, status, aircraftState, ownedByMe = true }: {
+  missionId: string; aircraftId?: string; status: string; aircraftState?: StatusView; ownedByMe?: boolean;
+}) {
   const token = useAuthStore((state) => state.accessToken);
   const role = useAuthStore((state) => state.user?.role);
   const [pending, setPending] = useState<Command | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [history, setHistory] = useState<{ id: string; type: string; status: string }[]>([]);
+  const [notice, setNotice] = useState<{ tone: 'info' | 'crit'; text: string } | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [history, setHistory] = useState<QueuedCommand[]>([]);
+  const awaitingOutcome = history.some((command) => isCommandPending(command.status));
   const canExecute = hasPermission(role, 'mission:execute');
   const canAbort = hasPermission(role, 'mission:abort');
-  const enabled = canExecute && status === 'submitted' && !!aircraftId && !!token && !busy;
+  const reloadFleet = useOperationsStore((state) => state.load);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelBusy, setCancelBusy] = useState(false);
+  // The backend allows cancellation of submitted missions by the operator who owns them (mission:approve).
+  const canCancel = hasPermission(role, 'mission:approve') && ownedByMe && status === 'submitted' && !!token;
 
+  const cancelMission = async () => {
+    if (!token) return;
+    setCancelBusy(true);
+    setNotice(null);
+    try {
+      await api.cancelMission(missionId, token);
+      // Report the state the backend stored, not the request we sent.
+      const stored = await api.getMission(missionId, token);
+      setNotice(stored.status === 'cancelled'
+        ? { tone: 'info', text: 'The backend recorded the mission as cancelled and expired its unsent commands. The aircraft drops the mission at its next synchronisation; this does not stop an aircraft that is already flying.' }
+        : { tone: 'crit', text: `The backend accepted the request but the mission is now ${missionStatus(stored.status).label.toLowerCase()}. Check Events before acting.` });
+      await reloadFleet(token);
+      await loadHistory(() => true);
+    } catch (error) {
+      setNotice({ tone: 'crit', text: `The mission was not cancelled: ${error instanceof Error ? error.message : 'the backend refused the request.'}` });
+    } finally {
+      setCancelBusy(false);
+      setCancelOpen(false);
+    }
+  };
+
+  const blockers: string[] = [];
+  if (!aircraftId) blockers.push('No aircraft is assigned to this mission. Assign one in Mission Planning.');
+  if (status !== 'submitted') blockers.push(`Commands can only be sent to a submitted mission. This mission is ${missionStatus(status).label.toLowerCase()}.`);
+  if (!token) blockers.push('Your session has ended. Sign in again.');
+  const enabled = canExecute && !blockers.length && !busy;
+
+  const loadHistory = useCallback(async (isActive: () => boolean) => {
+    if (!missionId || !token) return;
+    try {
+      const commands = await api.listCommands(missionId, token);
+      if (isActive()) { setHistory(commands); setHistoryError(null); }
+    } catch (error) {
+      if (isActive()) setHistoryError(error instanceof Error ? error.message : 'Command history is unavailable.');
+    }
+  }, [missionId, token]);
+  // Load once per mission.
   useEffect(() => {
     let active = true;
-    if (!missionId || !token) return () => { active = false; };
-    void api.listCommands(missionId, token).then((commands) => {
-      if (active) setHistory(commands);
-    }).catch((error: unknown) => {
-      if (active) setNotice(error instanceof Error ? error.message : 'Command history is unavailable.');
-    });
+    void loadHistory(() => active);
     return () => { active = false; };
-  }, [missionId, token]);
+  }, [loadHistory]);
+  // Refresh every 3 s only while a command awaits the aircraft's outcome; stops once every outcome is final.
+  useEffect(() => {
+    if (!awaitingOutcome) return;
+    let active = true;
+    const timer = setInterval(() => { void loadHistory(() => active); }, 3000);
+    return () => { active = false; clearInterval(timer); };
+  }, [awaitingOutcome, loadHistory]);
 
   const confirm = async () => {
     const command = pending;
     if (!command || !token) return;
     if (!globalThis.crypto?.randomUUID) {
-      setNotice('This browser cannot create a secure command request ID.');
+      setNotice({ tone: 'crit', text: 'This browser cannot create a secure command request ID. Use a current browser.' });
       setPending(null);
       return;
     }
     setBusy(true);
-    setNotice('');
+    setNotice(null);
     try {
       const queued = await api.queueCommand(missionId, command, globalThis.crypto.randomUUID(), token);
-      setHistory((items) => [queued, ...items].slice(0, 100));
-      setNotice(`${command.toUpperCase()} queued. Delivery and execution are not confirmed.`);
+      setHistory((items) => [queued, ...items.filter((item) => item.id !== queued.id)].slice(0, 100));
+      setNotice({ tone: 'info', text: `${COMMAND_LABEL[command]} sent to the backend. It is not carried out until the aircraft confirms it below.` });
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'The command could not be queued.');
+      setNotice({ tone: 'crit', text: `${COMMAND_LABEL[command]} was not sent: ${error instanceof Error ? error.message : 'the backend did not accept the command.'}` });
     } finally {
       setBusy(false);
       setPending(null);
     }
   };
 
-  if (!canExecute) return <section className="ops-section"><h3>Operational controls</h3><p className="ops-muted">Your role is view-only.</p></section>;
-  return <section className="ops-section">
-    <div className="ops-section-title"><h3>Operational controls</h3><span className="ops-muted">Queue only</span></div>
-    {!aircraftId ? <p className="ops-muted">No aircraft is assigned to this mission.</p> : null}
-    {status !== 'submitted' ? <p className="ops-muted">Only submitted missions can receive backend commands.</p> : null}
-    <div className="ops-command-buttons">
-      <button className="ops-command" disabled={!enabled} onClick={() => setPending('loiter')}>Loiter</button>
-      <button className="ops-command" disabled={!enabled} onClick={() => setPending('rtl')}>Return to launch</button>
-      {canAbort ? <button className="ops-command critical" disabled={!enabled} onClick={() => setPending('abort')}>Abort</button> : null}
-    </div>
-    <p className="ops-muted">Backend queueing is not aircraft acknowledgement or execution.</p>
-    {notice ? <p className="ops-notice" role="status">{notice}</p> : null}
-    {history.slice(0, 3).map((command) => <p className="ops-command-history" key={command.id}>
-      {command.type.toUpperCase()} · {command.status}
-    </p>)}
-    {pending ? <ConfirmDialog open title={`${pending.toUpperCase()} mission?`}
-      body={`Confirm queuing ${pending.toUpperCase()} for ${aircraftId ?? 'the assigned aircraft'}.`}
-      consequences={['The backend may expire a queued command before retrieval.', 'Queueing does not confirm delivery or execution.']}
-      confirmLabel={`Queue ${pending.toUpperCase()}`} tone={pending === 'abort' ? 'crit' : 'warn'}
-      requireAck={pending === 'abort'} onCancel={() => setPending(null)} onConfirm={() => { void confirm(); }} /> : null}
+  const sorted = [...history].sort((a, b) => Date.parse(b.createdAt ?? '') - Date.parse(a.createdAt ?? ''));
+  return <section className="ops-section" aria-labelledby="cmd-title">
+    <div className="ops-section-title"><h2 id="cmd-title">Safety commands</h2></div>
+    <p className="small" style={{ margin: 0 }}>Target: <strong className="mono">{aircraftId ?? 'none'}</strong> · mission <span className="mono" title={missionId}>{shortId(missionId)}</span></p>
+    {!canExecute ? <p className="ops-muted">Your role can monitor this mission but cannot send commands.</p> : <>
+      {blockers.length ? <ul className="unavailable-reasons" aria-label="Why commands are unavailable">{blockers.map((b) => <li key={b}>{b}</li>)}</ul> : null}
+      {!blockers.length && aircraftState && aircraftState.status !== 'connected' ? <Alert tone="warn" className="small">
+        The aircraft is <strong>{aircraftState.label.toLowerCase()}</strong>. A command waits until the aircraft reconnects, and expires if it does not.</Alert> : null}
+      <div className="command-buttons">
+        <button type="button" className="btn" disabled={!enabled} onClick={() => setPending('loiter')}>Hold position</button>
+        <button type="button" className="btn" disabled={!enabled} onClick={() => setPending('rtl')}>Return to launch</button>
+        {canAbort ? <button type="button" className="btn danger" disabled={!enabled} onClick={() => setPending('abort')}>Abort mission</button> : null}
+      </div>
+      {canCancel ? <div className="cancel-row">
+        <button type="button" className="btn small" disabled={cancelBusy} onClick={() => setCancelOpen(true)}>Cancel mission…</button>
+        <span className="ops-muted">Withdraws the signed mission. Use the commands above to act on an aircraft in flight.</span>
+      </div> : null}
+      {awaitingOutcome ? <p className="ops-muted" role="status">A command is awaiting the aircraft's result. Checking every 3 seconds.</p> : null}
+    </>}
+    {notice ? <Alert tone={notice.tone} live={notice.tone === 'crit' ? 'assertive' : 'polite'} className="small">{notice.text}</Alert> : null}
+    {historyError ? <p className="field-err" role="status">Command history could not be loaded: {historyError}</p> : null}
+    {sorted.length ? <>
+      <h3 className="ops-muted" style={{ marginTop: 'var(--s3)' }}>Recent commands</h3>
+      <ul className="command-history" aria-live="polite">{sorted.slice(0, 4).map((command) => {
+        const s = commandStatus(command.status);
+        return <li key={command.id}>
+          <div className="cmd-head"><strong>{COMMAND_LABEL[command.type] ?? command.type}</strong><StatusBadge tone={s.tone} label={s.label} title={s.detail} /></div>
+          <CommandLifecycle status={command.status} />
+          {command.createdAt ? <div className="ops-muted">Requested {utc(command.createdAt)}</div> : null}
+          {command.rejectionReason ? <p className="cmd-reason">{rejectionText(command.rejectionReason)}</p> : null}
+        </li>;
+      })}</ul>
+      <Link className="link" to="/events">All commands for this mission</Link>
+    </> : null}
+    {pending ? <ConfirmDialog open busy={busy} title={`${COMMAND_LABEL[pending]}?`}
+      body={COMMAND_EFFECT[pending]}
+      target={[['Aircraft', aircraftId ?? '—'], ['Mission', shortId(missionId)], ['Aircraft link', aircraftState?.label ?? 'Unknown']]}
+      consequences={[
+        'This is sent to a real aircraft through the backend.',
+        'The aircraft checks the command against its own safety rules and may refuse it.',
+        'You will see "Confirmed by aircraft" only when the aircraft reports that it was carried out.',
+      ]}
+      confirmLabel={`Send ${COMMAND_LABEL[pending].toLowerCase()}`} tone={pending === 'abort' ? 'crit' : 'warn'}
+      requireAck={pending === 'abort'} ackLabel="I understand the mission ends and cannot be resumed."
+      onCancel={() => { if (!busy) setPending(null); }} onConfirm={() => { void confirm(); }} /> : null}
+    {cancelOpen ? <ConfirmDialog open busy={cancelBusy} title="Cancel this mission?"
+      body="The backend marks the mission cancelled and expires any commands that have not reached the aircraft."
+      target={[['Mission', shortId(missionId)], ['Aircraft', aircraftId ?? 'Not assigned'], ['Aircraft link', aircraftState?.label ?? 'Unknown']]}
+      consequences={[
+        'A cancelled mission cannot be resubmitted; plan a new one instead.',
+        'The aircraft stops receiving the mission at its next synchronisation.',
+        'Cancelling does not command an aircraft that is already flying. Use Hold, Return to launch or Abort for that.',
+      ]}
+      confirmLabel="Cancel mission" tone="warn" requireAck ackLabel="I understand the mission cannot be resumed."
+      onCancel={() => { if (!cancelBusy) setCancelOpen(false); }} onConfirm={() => { void cancelMission(); }} /> : null}
   </section>;
 }
 
+/* ------------------------------------------------------------------ Aircraft detail */
+
+function AircraftDetail({ aircraft, status, distanceM, progress, waypointCount, now }: {
+  aircraft: AircraftResponse; status: StatusView; distanceM: number; progress: number | null; waypointCount: number; now: number;
+}) {
+  const current = status.status === 'connected' || status.status === 'degraded';
+  const flags = failsafeText(aircraft.failsafeFlags);
+  const battery = aircraft.batteryPct;
+  const telemetry: [string, string | null][] = [
+    ['Latitude', fixed(aircraft.latitude, 5, '°')], ['Longitude', fixed(aircraft.longitude, 5, '°')],
+    ['Altitude', fixed(aircraft.altitudeM, 1, ` m${aircraft.altitudeReference ? ` (${aircraft.altitudeReference.toLowerCase().replaceAll('_', ' ')})` : ''}`)],
+    ['Ground speed', fixed(aircraft.speedMps, 1, ' m/s')], ['Heading', fixed(aircraft.headingDeg, 0, '°')],
+    ['Battery', fixed(battery, 0, '%')], ['Voltage', fixed(aircraft.voltageV, 2, ' V')],
+    ['Cellular signal', aircraft.lteDbm == null ? null : `${aircraft.lteDbm} dBm`], ['Computer temp.', fixed(aircraft.computeTempC, 1, ' °C')],
+  ];
+  return <section className="ops-section" aria-labelledby="ac-title">
+    <div className="aircraft-head">
+      <div><h2 id="ac-title">{aircraft.id}</h2>
+        <p className="ops-muted">{aircraft.missionId ? <>Mission <span className="mono" title={aircraft.missionId}>{shortId(aircraft.missionId)}</span> · {missionStatus(aircraft.missionStatus).label}</> : 'No mission'}</p></div>
+      <StatusBadge tone={status.tone} label={status.label} />
+    </div>
+    <p className="small" style={{ margin: 0 }}>{status.detail}</p>
+    {flags.length ? <Alert tone="crit" title="Failsafe reported" className="small">{flags.join(', ')}</Alert> : null}
+    {aircraft.batteryHealthy === false ? <Alert tone="warn" title="Battery reported unhealthy" className="small">Consider returning to launch.</Alert> : null}
+    <dl className="state-lines">
+      <div><dt>Last heartbeat</dt><dd title={utc(aircraft.heartbeatAt, true)}>{ago(aircraft.heartbeatAt, now)}</dd></div>
+      <div><dt>Last telemetry</dt><dd title={utc(aircraft.lastTelemetryAt, true)}>{ago(aircraft.lastTelemetryAt, now)}</dd></div>
+      <div><dt>Flight mode</dt><dd>{aircraft.flightMode ?? <span className="muted">Not reported</span>}</dd></div>
+      <div><dt>Armed</dt><dd>{aircraft.armed == null ? <span className="muted">Not reported</span> : aircraft.armed ? 'Armed' : 'Disarmed'}</dd></div>
+      <div><dt>GPS fix</dt><dd>{aircraft.gpsFix ?? <span className="muted">Not reported</span>}</dd></div>
+    </dl>
+    <h3 className="ops-muted">{current ? 'Latest telemetry' : 'Last known telemetry (not current)'}</h3>
+    <dl className={`kv cols-2${current ? '' : ' stale-values'}`}>
+      {telemetry.map(([label, value]) => <div key={label}><dt>{label}</dt><dd className={value === null ? 'unavailable' : undefined}>{value ?? 'Not reported'}</dd></div>)}
+    </dl>
+    <p className="ops-muted" style={{ marginTop: 'var(--s3)' }}>
+      <MapPin size={12} aria-hidden /> Distance recorded: {distanceM ? `${(distanceM / 1000).toFixed(2)} km` : 'none'} ·
+      Waypoints within 20 m of the latest position: {progress == null ? '—' : `${progress} of ${waypointCount}`}</p>
+  </section>;
+}
+
+/* ------------------------------------------------------------------ Page */
+
+type EventCategory = 'all' | 'mission' | 'rf' | 'camera';
+const MISSION_LIMIT = 6;
+interface LogRow { id: string; time: number; category: Exclude<EventCategory, 'all'>; level?: string; text: string; location?: LatLng }
+
 export default function LiveOperations() {
   const token = useAuthStore((state) => state.accessToken);
-  const user = useAuthStore((state) => state.user);
-  const role = user?.role;
+  const role = useAuthStore((state) => state.user?.role);
   const aircraft = useOperationsStore((state) => state.aircraft);
   const missions = useOperationsStore((state) => state.missions);
   const geofences = useOperationsStore((state) => state.geofences);
@@ -124,44 +252,40 @@ export default function LiveOperations() {
   const camera = useOperationsStore((state) => state.camera);
   const events = useOperationsStore((state) => state.events);
   const loading = useOperationsStore((state) => state.loading);
+  const loadedAt = useOperationsStore((state) => state.loadedAt);
   const error = useOperationsStore((state) => state.error);
   const streamState = useOperationsStore((state) => state.streamState);
   const streamError = useOperationsStore((state) => state.streamError);
   const lastMessageAt = useOperationsStore((state) => state.lastMessageAt);
-  const load = useOperationsStore((state) => state.load);
   const selectAircraft = useOperationsStore((state) => state.selectAircraft);
   const selectMission = useOperationsStore((state) => state.selectMission);
-  const live = useLiveStore();
-  const [demoView, setDemoView] = useState(false);
-  const [utc, setUtc] = useState(() => new Date().toISOString().slice(11, 19));
-  const [eventCategory, setEventCategory] = useState('all');
-  const [eventSeverity, setEventSeverity] = useState('all');
+  const sim = useLiveStore((s) => s.sim);
+  const simRunning = useLiveStore((s) => s.running);
+  const startSim = useLiveStore((s) => s.start);
+  const toggleSim = useLiveStore((s) => s.toggleRun);
+  const resetSim = useLiveStore((s) => s.reset);
+  const simNotice = useLiveStore((s) => s.notice);
+  const [params, setParams] = useSearchParams();
+  const demoView = params.get('view') === 'demo';
+  const setDemoView = (demo: boolean) => setParams(demo ? { view: 'demo' } : {}, { replace: true });
+  const [category, setCategory] = useState<EventCategory>('all');
+  const [showAllMissions, setShowAllMissions] = useState(false);
   const [focusPoint, setFocusPoint] = useState<{ location: LatLng; nonce: number } | null>(null);
+  const now = useNow(1000);
+
   const selectedAircraft = aircraft.find((item) => item.id === selectedAircraftId);
   const selectedMission = missions.find((item) => item.id === selectedMissionId);
+  // Active missions first; finished ones are history. The selected mission always stays visible.
+  const nonDraft = missions.filter((m) => m.status !== 'draft').sort((a, b) => Number(isActiveMission(b.status)) - Number(isActiveMission(a.status)));
+  const listedMissions = showAllMissions ? nonDraft : nonDraft.filter((m, i) => i < MISSION_LIMIT || m.id === selectedMissionId);
+  const selectedStatus = selectedAircraft ? aircraftStatus(selectedAircraft, now) : undefined;
   const streamMissionIds = useMemo(() => missions
     .filter((mission) => mission.status === 'submitted' && !!mission.assignedAircraft)
     .map((mission) => mission.id), [missions]);
-
-  useEffect(() => {
-    if (!token) return;
-    void load(token);
-    const timer = window.setInterval(() => { void load(token); }, 30_000);
-    return () => window.clearInterval(timer);
-  }, [load, token]);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setUtc(new Date().toISOString().slice(11, 19)), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
   useOperationalStream(demoView ? [] : streamMissionIds, selectedMissionId, token);
 
-  const connected = aircraft.filter(fresh).length;
-  const stale = aircraft.length - connected;
-  const warnings = aircraft.filter((item) => aircraftCondition(item) === 'warning').length;
+  const stream = streamStatus(streamState, !!selectedMissionId, !!selectedMissionId && streamMissionIds.includes(selectedMissionId));
   const latest = telemetry.at(-1);
-  const ageMs = selectedAircraft?.lastTelemetryAt ? Date.now() - Date.parse(selectedAircraft.lastTelemetryAt) : Number.POSITIVE_INFINITY;
   const distanceM = useMemo(() => telemetry.slice(1).reduce((sum, record, index) => {
     const previous = telemetry[index];
     return sum + haversine({ lat: previous.lat, lng: previous.lng }, { lat: record.lat, lng: record.lng });
@@ -171,188 +295,117 @@ export default function LiveOperations() {
     : null;
   const geofenceAnalysis = analyzeRouteGeofences(selectedMission?.waypoints ?? [], geofences, !!geofenceError);
 
-  const eventRows = useMemo<OperationsEvent[]>(() => [
-    ...events.map((event) => ({ id: `mission-${event.id}`, time: event.t, category: 'Mission', severity: event.level, text: event.text, aircraftId: selectedMission?.assignedAircraft })),
-    ...rf.map((detection) => ({ id: `rf-${detection.id}`, time: detection.t, category: 'RF detection', severity: 'warn',
-      text: `${detection.id} · ${detection.freqMHz} MHz · ${detection.dbm} dBm`, location: { lat: detection.lat, lng: detection.lng }, aircraftId: selectedMission?.assignedAircraft })),
-    ...camera.map((detection) => ({ id: `camera-${detection.id}`, time: detection.t, category: 'AI camera', severity: 'warn',
-      text: `${detection.label} · ${Math.round(detection.confidence * 100)}% confidence`, location: { lat: detection.lat, lng: detection.lng }, aircraftId: selectedMission?.assignedAircraft })),
-    ...aircraft.flatMap((item) => {
-      const batteryPct = item.batteryPct;
-      const time = item.lastTelemetryAt ? Date.parse(item.lastTelemetryAt) : NaN;
-      if (batteryPct == null || batteryPct > 20 || !Number.isFinite(time)) return [];
-      return [{
-        id: `battery-${item.id}`, time,
-        category: 'Aircraft', severity: 'warn', text: `${item.id} battery low · ${Math.round(batteryPct)}%`,
-        aircraftId: item.id,
-        ...(item.latitude != null && item.longitude != null ? { location: { lat: item.latitude, lng: item.longitude } } : {}),
-      }];
-    }),
-  ].sort((a, b) => b.time - a.time), [aircraft, camera, events, rf, selectedMission?.assignedAircraft]);
-  const visibleEvents = eventRows.filter((event) =>
-    (eventCategory === 'all' || event.category === eventCategory)
-    && (eventSeverity === 'all' || event.severity === eventSeverity));
+  // Only backend records. Detections carry no severity from the backend, so none is invented here.
+  const rows = useMemo<LogRow[]>(() => [
+    ...events.map((event) => ({ id: `mission-${event.id}`, time: event.t, category: 'mission' as const, level: event.level, text: event.text })),
+    ...rf.map((d) => ({ id: `rf-${d.id}`, time: d.t, category: 'rf' as const, text: `${d.freqMHz} MHz at ${d.dbm} dBm · ${d.classification || 'unclassified'} · ${d.status === 'reviewed' ? 'reviewed' : 'unverified'}`, location: { lat: d.lat, lng: d.lng } })),
+    ...camera.map((d) => ({ id: `camera-${d.id}`, time: d.t, category: 'camera' as const, text: `${d.label} · model confidence ${Math.round(d.confidence * 100)}% · unverified`, location: { lat: d.lat, lng: d.lng } })),
+  ].sort((a, b) => b.time - a.time), [camera, events, rf]);
+  const visible = rows.filter((row) => category === 'all' || row.category === category);
+  const CATEGORY_LABEL = { mission: 'Mission event', rf: 'RF detection', camera: 'Camera detection' } as const;
 
   return (
-    <div className="operations-page">
-      <header className="operations-header">
-        <div className="operations-brand">
-          <span className="operations-mark">ASI</span>
-          <span><strong>AIHS Ground Control</strong><small>LIVE OPERATIONS</small></span>
+    <div className="ops">
+      <div className="ops-context" role="group" aria-label="Current selection">
+        <div className="ctx-item"><span>Mission</span><strong>{selectedMission
+          ? <><span className="mono" title={selectedMission.id}>{shortId(selectedMission.id)}</span> · {missionStatus(selectedMission.status).label}</> : 'None selected'}</strong></div>
+        <div className="ctx-item"><span>Aircraft</span><strong className="row">{selectedAircraft
+          ? <><span className="mono">{selectedAircraft.id}</span>{selectedStatus ? <StatusBadge tone={selectedStatus.tone} label={selectedStatus.label} /> : null}</> : 'None'}</strong></div>
+        <div className="ctx-item"><span>Live updates</span><strong className="row"><StatusBadge tone={stream.tone} label={stream.label} title={stream.detail} />
+          <span className="muted small">{lastMessageAt ? `last ${ago(lastMessageAt, now)}` : ''}</span></strong></div>
+        <div className="ctx-item"><span>Data refreshed</span><strong>{loadedAt ? ago(loadedAt, now) : loading ? 'Loading…' : '—'}</strong></div>
+        <span className="spacer" />
+        <div className="segmented" role="group" aria-label="Data source">
+          <button type="button" aria-pressed={!demoView} onClick={() => setDemoView(false)}>Live data</button>
+          <button type="button" aria-pressed={demoView} onClick={() => setDemoView(true)}>Training simulation</button>
         </div>
-        <div className="operations-context">
-          <span>MISSION <strong>{selectedMission?.id ?? '—'}</strong></span>
-          <span>AIRCRAFT <strong>{selectedAircraft?.id ?? '—'}</strong></span>
-          <span>STATUS <strong>{selectedMission?.status?.toUpperCase() ?? 'UNASSIGNED'}</strong></span>
-        </div>
-        <div className="operations-system">
-          <span className={`ops-state ${streamState === 'live' ? 'healthy' : streamState === 'connecting' || streamState === 'reconnecting' ? 'warning' : streamState === 'authentication-error' ? 'critical' : ''}`}>
-            {streamState === 'live' ? <Wifi size={14} /> : streamState === 'offline' ? <WifiOff size={14} /> : <Activity size={14} />}
-            {streamState === 'live' ? 'WEBSOCKET CONNECTED' : streamState === 'authentication-error' ? 'STREAM AUTHENTICATION FAILED' : `SELECTED STREAM ${streamState.toUpperCase()}`}
-          </span>
-          <span className="ops-state"><CircleDot size={13} /> API {loading ? 'SYNCING' : error ? 'ERROR' : token ? 'CONNECTED' : 'OFFLINE'}</span>
-          {streamError ? <span className="ops-stream-error" role="status">{streamError}</span> : null}
-          <span className="ops-clock"><Clock3 size={14} /> UTC {utc}</span>
-          {user ? <span className="ops-user">{ROLE_LABEL[user.role]}</span> : null}
-        </div>
-      </header>
-
-      <div className="operations-workspace">
-        <aside className="operations-left" aria-label="Aircraft and mission selection">
-          <section className="ops-section">
-            <div className="ops-section-title"><h3>Assigned aircraft</h3><span>{aircraft.length} listed</span></div>
-            <div className="ops-counts">
-              <span><i className="state-dot healthy" />{connected} live</span>
-              <span><i className="state-dot warning" />{warnings} warning</span>
-              <span><i className="state-dot unknown" />{stale} stale / unknown</span>
-            </div>
-            {loading && !aircraft.length ? <p className="ops-muted">Loading configured aircraft…</p> : null}
-            {!loading && !aircraft.length ? <p className="ops-empty">No configured aircraft are assigned to your operator missions.</p> : null}
-            <div className="ops-aircraft-list">
-              {aircraft.map((item) => {
-                const condition = aircraftCondition(item);
-                const mission = missions.find((record) => record.id === item.missionId);
-                return <button key={item.id} className={`ops-aircraft-row ${item.id === selectedAircraftId ? 'selected' : ''}`}
-                  onClick={() => { selectAircraft(item.id); setDemoView(false); }} aria-pressed={item.id === selectedAircraftId}>
-                  <span className={`state-dot ${condition}`} />
-                  <span className="ops-aircraft-copy"><strong>{item.id}</strong>
-                    <small>{mission ? `Mission ${mission.id}` : 'Mission metadata unavailable'}</small>
-                  </span>
-                  <span className="ops-aircraft-meta">{condition === 'warning' ? 'WARNING' : condition === 'healthy' ? 'LIVE' : item.lastTelemetryAt ? 'STALE' : 'UNKNOWN'}
-                    <small>{item.batteryPct == null ? 'Battery —' : `Battery ${Math.round(item.batteryPct)}%`}</small>
-                  </span>
-                </button>;
-              })}
-            </div>
-          </section>
-          <section className="ops-section ops-missions">
-            <div className="ops-section-title"><h3>Missions</h3><Link to="/planning">Planning</Link></div>
-            {!missions.length ? <p className="ops-empty">No operator missions found.</p> : missions.map((mission) =>
-              <button key={mission.id} className={`ops-mission-row ${mission.id === selectedMissionId ? 'selected' : ''}`}
-                onClick={() => { selectMission(mission.id); setDemoView(false); }} aria-pressed={mission.id === selectedMissionId}>
-                <span><strong>{mission.id}</strong><small>{mission.assignedAircraft ?? 'Unassigned aircraft'}</small></span>
-                <span className={`ops-mission-status ${mission.status}`}>{mission.status}</span>
-              </button>)}
-          </section>
-          {error ? <p className="ops-error" role="alert">{error}</p> : null}
-        </aside>
-
-        <section className="operations-map-area" aria-label="Operational map">
-          <div className="ops-map-toolbar">
-            <strong>{demoView ? 'DEMO SIMULATION' : 'OPERATIONAL MAP'}</strong>
-            <div role="group" aria-label="Map data mode">
-              <button className={!demoView ? 'active' : ''} onClick={() => setDemoView(false)}>Backend</button>
-              <button className={demoView ? 'active' : ''} onClick={() => setDemoView(true)}>Demo</button>
-            </div>
-            <span>{demoView ? 'Synthetic scenario · isolated from backend' : `${aircraft.length} assigned aircraft · ${geofences.length} geofences`}</span>
-          </div>
-          {demoView
-            ? <LiveMap />
-            : <OperationsMap aircraft={aircraft} selectedAircraftId={selectedAircraftId} onSelectAircraft={selectAircraft}
-              mission={selectedMission} telemetry={telemetry} rf={rf} camera={camera} geofences={geofences} geofenceError={geofenceError}
-              focusPoint={focusPoint} />}
-        </section>
-
-        <aside className="operations-right" aria-label="Selected aircraft telemetry">
-          {selectedMission ? <RouteGeofenceWarnings analysis={geofenceAnalysis} /> : <section className="ops-section">
-            <h3>Route and geofence review</h3><p className="ops-muted">Select an operator mission to view advisory boundary analysis. Unknown airspace is not clear airspace.</p>
-          </section>}
-          <section className="ops-section">
-            <div className="ops-section-title"><h3>Aircraft status</h3>
-              <span className={`ops-status-pill ${selectedAircraft && fresh(selectedAircraft) ? 'healthy' : 'unknown'}`}>
-                {selectedAircraft ? fresh(selectedAircraft) ? 'LIVE' : selectedAircraft.lastTelemetryAt ? 'STALE' : 'UNKNOWN' : 'NONE'}
-              </span>
-            </div>
-            <h2 className="ops-selected-id">{selectedAircraft?.id ?? 'No aircraft selected'}</h2>
-            <p className="ops-muted">{selectedAircraft?.missionId ? `Mission ${selectedAircraft.missionId}` : 'No associated backend mission'}</p>
-            <div className="ops-last-seen"><Clock3 size={13} />
-              {selectedAircraft?.lastTelemetryAt ? `${ageMs > STALE_AFTER_MS ? `STALE · ${Math.floor(ageMs / 1000)}s · ` : ''}Last telemetry ${fmtUtc(Date.parse(selectedAircraft.lastTelemetryAt))}` : 'No telemetry received'}
-            </div>
-            <div className="ops-telemetry-grid">
-              <div><small>Latitude</small><strong>{value(selectedAircraft?.latitude, 5, '°')}</strong></div>
-              <div><small>Longitude</small><strong>{value(selectedAircraft?.longitude, 5, '°')}</strong></div>
-              <div><small>Altitude</small><strong>{value(selectedAircraft?.altitudeM, 1, ' m')}</strong></div>
-              <div><small>Ground speed</small><strong>{value(selectedAircraft?.speedMps, 1, ' m/s')}</strong></div>
-              <div><small>Heading</small><strong>{value(selectedAircraft?.headingDeg, 0, '°')}</strong></div>
-              <div><small>Battery</small><strong>{value(selectedAircraft?.batteryPct, 0, '%')}</strong></div>
-              <div><small>Voltage</small><strong>{value(selectedAircraft?.voltageV, 2, ' V')}</strong></div>
-              <div><small>Cellular</small><strong>{selectedAircraft?.lteDbm == null ? 'Unavailable' : `${selectedAircraft.lteDbm} dBm`}</strong></div>
-              <div><small>Vertical speed</small><strong>Unavailable</strong></div>
-              <div><small>GPS accuracy</small><strong>Unavailable</strong></div>
-            </div>
-            <div className="ops-metrics">
-              <span><Battery size={14} /> Battery health unavailable</span>
-              <span><Signal size={14} /> Signal: {selectedAircraft?.lteDbm == null ? 'unavailable' : `${selectedAircraft.lteDbm} dBm`}</span>
-              <span><MapPin size={14} /> Distance logged: {distanceM ? `${(distanceM / 1000).toFixed(2)} km` : 'unavailable'}</span>
-              <span><Plane size={14} /> Waypoints near latest fix: {progress == null ? 'unavailable' : `${progress}/${selectedMission?.waypoints.length ?? 0}`}</span>
-            </div>
-            <p className="ops-muted">Model, vertical speed, GPS accuracy, health and flight duration are not provided by the backend.</p>
-          </section>
-
-          {selectedMission ? <BackendCommandControls missionId={selectedMission.id} aircraftId={selectedMission.assignedAircraft} status={selectedMission.status} /> : null}
-          {demoView ? <section className="ops-section">
-            <h3>Demo controls</h3>
-            <div className="ops-command-buttons">
-              <button className="ops-command" disabled={!hasPermission(role, 'mission:execute')} onClick={() => { live.start(); }}>Start demo mission</button>
-              <button className="ops-command" disabled={!live.sim} onClick={live.toggleRun}>{live.running ? 'Pause demo' : 'Resume demo'}</button>
-              <button className="ops-command" disabled={!live.sim} onClick={live.reset}>Reset</button>
-            </div>
-            <p className="ops-muted">Demo telemetry and detections are synthetic; no aircraft receives commands.</p>
-          </section> : null}
-        </aside>
       </div>
 
-      <footer className="operations-footer">
-        <div className="ops-footer-summary">
-          <span><i className={`state-dot ${streamState === 'live' ? 'healthy' : streamState === 'authentication-error' ? 'critical' : 'unknown'}`} />Selected WebSocket {streamState}</span>
-          <span><i className={`state-dot ${aircraft.length && stale === 0 ? 'healthy' : 'unknown'}`} />Telemetry {aircraft.length ? `${connected}/${aircraft.length} fresh` : 'not available'}</span>
-          <span>Stream message {lastMessageAt ? fmtUtc(lastMessageAt) : 'not received'}</span>
-          <span>API data refreshes every 30 seconds</span>
-        </div>
-        <section className="ops-event-panel">
-          <div className="ops-section-title">
-            <h3>Operational events · {visibleEvents.length}</h3>
-            <div className="ops-filters">
-              <label>Category <select value={eventCategory} onChange={(event) => setEventCategory(event.target.value)}>
-                <option value="all">All</option><option>Mission</option><option>Aircraft</option><option>RF detection</option><option>AI camera</option>
-              </select></label>
-              <label>Severity <select value={eventSeverity} onChange={(event) => setEventSeverity(event.target.value)}>
-                <option value="all">All</option><option value="crit">Critical</option><option value="warn">Warning</option><option value="info">Info</option><option value="ok">Normal</option>
-              </select></label>
-            </div>
-          </div>
-          {!visibleEvents.length ? <p className="ops-muted">{loading ? 'Loading events…' : 'No matching backend events or detections.'}</p> :
-            <ul className="ops-events">{visibleEvents.slice(0, 8).map((event) =>
-              <li key={event.id} className={`severity-${event.severity}`}>
-                <button aria-label={`Focus ${event.category}: ${event.text}`} onClick={() => {
-                  if (event.location) setFocusPoint({ location: event.location, nonce: Date.now() });
-                  if (event.aircraftId && event.aircraftId !== selectedAircraftId) selectAircraft(event.aircraftId);
-                }}>
-                  <time>{fmtUtc(event.time)}</time><strong>{event.category}</strong><span>{event.text}</span>
-                </button>
-              </li>)}</ul>}
+      <aside className="ops-left" aria-label="Aircraft and missions">
+        <section className="ops-section">
+          <div className="ops-section-title"><h2>Aircraft</h2><span className="ops-muted">{aircraft.length}</span></div>
+          {loading && !loadedAt ? <p className="ops-muted">Loading aircraft…</p> : null}
+          {loadedAt && !aircraft.length ? <EmptyState compact icon={Plane} title="No aircraft">Aircraft appear once a submitted mission is assigned to them.</EmptyState> : null}
+          <ul className="select-list">{aircraft.map((item) => {
+            const s = aircraftStatus(item, now);
+            return <li key={item.id}><button type="button" className="select-row" aria-pressed={item.id === selectedAircraftId}
+              onClick={() => { selectAircraft(item.id); setDemoView(false); }}>
+              <span className="row-id">{item.id}</span><StatusBadge tone={s.tone} label={s.label} />
+              <span className="row-sub">{item.missionId ? `Mission ${shortId(item.missionId)}` : 'No mission'} · {item.batteryPct == null ? 'battery —' : `battery ${Math.round(item.batteryPct)}%`} · {ago(item.heartbeatAt ?? item.lastTelemetryAt, now)}</span>
+            </button></li>;
+          })}</ul>
         </section>
-      </footer>
+        <section className="ops-section">
+          <div className="ops-section-title"><h2>Missions</h2><Link className="link" to="/planning">Plan new</Link></div>
+          {!missions.length ? <p className="ops-muted">No missions yet.</p> : <ul className="select-list" id="ops-missions">{listedMissions.map((mission) => {
+            const s = missionStatus(mission.status);
+            return <li key={mission.id}><button type="button" className="select-row" aria-pressed={mission.id === selectedMissionId}
+              onClick={() => { selectMission(mission.id); setDemoView(false); }}>
+              <span className="row-id" title={mission.id}>{shortId(mission.id)}</span><StatusBadge tone={s.tone} label={s.label} icon={null} />
+              <span className="row-sub">{mission.assignedAircraft ?? 'No aircraft assigned'} · {mission.waypoints.length} waypoints</span>
+            </button></li>;
+          })}</ul>}
+          {nonDraft.length > MISSION_LIMIT ? <button type="button" className="link" aria-expanded={showAllMissions} aria-controls="ops-missions" onClick={() => setShowAllMissions(!showAllMissions)}>
+            {showAllMissions ? 'Show fewer' : `Show all ${nonDraft.length} missions`}</button> : null}
+          {missions.some((m) => m.status === 'draft') ? <p className="ops-muted">Draft missions are in Mission Planning.</p> : null}
+        </section>
+      </aside>
+
+      <section className="ops-map-area" aria-label={demoView ? 'Training simulation map' : 'Operational map'}>
+        {error ? <Alert tone="crit" live="assertive" title="Live data could not be refreshed.">{error} The map shows the last data received.</Alert> : null}
+        {!demoView && streamError && streamState !== 'live' ? <Alert tone={streamState === 'authentication-error' ? 'crit' : 'warn'} live="polite">{streamError}</Alert> : null}
+        {demoView ? <Alert tone="demo" title="Training simulation">Generated in this browser. No aircraft or backend is involved, and nothing here is recorded.</Alert> : null}
+        {demoView ? <LiveMap /> : <OperationsMap aircraft={aircraft} selectedAircraftId={selectedAircraftId} onSelectAircraft={selectAircraft}
+          mission={selectedMission} telemetry={telemetry} rf={rf} camera={camera} geofences={geofences} geofenceError={geofenceError} focusPoint={focusPoint} />}
+      </section>
+
+      {!demoView ? <section className="ops-events-area" aria-labelledby="log-title">
+        <div className="ops-section" style={{ borderBottom: 0, paddingBottom: 0 }}>
+          <div className="ops-section-title"><h2 id="log-title">Mission log · {visible.length}</h2>
+            <div className="field" style={{ margin: 0, flexDirection: 'row', alignItems: 'center' }}><label htmlFor="log-cat" className="small">Show</label>
+              <select id="log-cat" value={category} onChange={(e) => setCategory(e.target.value as EventCategory)} style={{ minHeight: 30, width: 'auto' }}>
+                <option value="all">Everything</option><option value="mission">Mission events</option><option value="rf">RF detections</option><option value="camera">Camera detections</option>
+              </select></div>
+          </div>
+        </div>
+        {!selectedMissionId ? <p className="ops-muted" style={{ padding: '0 var(--s4) var(--s3)' }}>Select a mission to see its log.</p>
+          : !visible.length ? <p className="ops-muted" style={{ padding: '0 var(--s4) var(--s3)' }}>{rows.length ? 'Nothing in this category.' : 'No events or detections recorded for this mission yet.'}</p>
+          : <div className="table-wrap"><table className="data">
+            <caption className="sr-only">Mission log, newest first. Times are UTC.</caption>
+            <thead><tr><th scope="col">Time</th><th scope="col">Type</th><th scope="col">Details</th><th scope="col"><span className="sr-only">Map</span></th></tr></thead>
+            <tbody>{visible.slice(0, 50).map((row) => { const level = row.level ? eventLevel(row.level) : null; return <tr key={row.id}>
+              <td className="mono nowrap">{utc(row.time)}</td>
+              <td className="nowrap">{level ? <StatusBadge tone={level.tone} label={level.label} /> : <span className="badge tone-neutral">{CATEGORY_LABEL[row.category]}</span>}</td>
+              <td>{row.text}</td>
+              <td className="row-action">{row.location ? <button type="button" className="btn small" onClick={() => setFocusPoint({ location: row.location!, nonce: Date.now() })}
+                aria-label={`Show ${CATEGORY_LABEL[row.category].toLowerCase()} at ${utc(row.time)} on map`}>Show on map</button> : null}</td>
+            </tr>; })}</tbody>
+          </table></div>}
+      </section> : null}
+
+      <aside className="ops-right" aria-label={demoView ? 'Training simulation controls' : 'Selected aircraft'}>
+        {demoView ? <section className="ops-section">
+          <div className="ops-section-title"><h2>Simulation</h2><DemoLabel /></div>
+          <p className="small">State: <strong>{sim ? STATUS_LABEL[sim.status] : 'Not started'}</strong>{sim && !simRunning ? ' (paused)' : ''}</p>
+          <div className="command-buttons">
+            <button type="button" className="btn primary" disabled={!hasPermission(role, 'mission:execute') || !!sim} onClick={startSim}>Start simulation</button>
+            <button type="button" className="btn" disabled={!sim} onClick={toggleSim}>{simRunning ? 'Pause' : 'Resume'}</button>
+            <button type="button" className="btn" disabled={!sim} onClick={resetSim}>Reset</button>
+          </div>
+          {!hasPermission(role, 'mission:execute') ? <p className="ops-muted">Your role cannot start the simulation.</p> : null}
+          {simNotice ? <Alert tone={simNotice.kind === 'error' ? 'crit' : 'info'} live="polite" className="small">{simNotice.text}</Alert> : null}
+          <h3 className="ops-muted" style={{ marginTop: 'var(--s3)' }}>Simulated telemetry</h3>
+          <TelemetryGrid />
+        </section> : <>
+          {selectedAircraft && selectedStatus ? <AircraftDetail aircraft={selectedAircraft} status={selectedStatus} distanceM={distanceM} progress={progress}
+            waypointCount={selectedMission?.waypoints.length ?? 0} now={now} />
+            : <section className="ops-section"><EmptyState compact icon={Plane} title="No aircraft selected">Choose an aircraft or mission on the left to see its status and commands.</EmptyState></section>}
+          {selectedMission ? <BackendCommandControls missionId={selectedMission.id} aircraftId={selectedMission.assignedAircraft} status={selectedMission.status} aircraftState={selectedStatus} ownedByMe={selectedMission.ownedByMe !== false} /> : null}
+          {selectedMission ? <div className="ops-section"><Panel title="Route and geofence review" headingLevel={3} collapsible defaultOpen={geofenceAnalysis.status !== 'known' || geofenceAnalysis.findings.length > 0} className="inset">
+            <RouteGeofenceWarnings analysis={geofenceAnalysis} embedded />
+          </Panel></div> : <section className="ops-section"><p className="ops-muted"><Route size={12} aria-hidden /> Select a mission to see its route checked against geofences.</p></section>}
+        </>}
+      </aside>
     </div>
   );
 }

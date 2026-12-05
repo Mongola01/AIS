@@ -3,14 +3,16 @@ import type { Role } from '../types';
 /** UI-level permission model. Production authorization MUST be enforced by a backend. */
 export type Permission =
   | 'mission:view' | 'mission:create' | 'mission:approve' | 'mission:execute' | 'mission:abort'
-  | 'rf:view' | 'rf:export' | 'report:view' | 'report:export' | 'system:configure' | 'geofence:manage';
+  | 'mission:view_all' | 'rf:view' | 'rf:review' | 'rf:export' | 'report:view' | 'report:export'
+  | 'system:configure' | 'geofence:manage' | 'audit:view';
 
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   mission_commander: [
     'mission:view', 'mission:create', 'mission:approve', 'mission:execute', 'mission:abort',
-    'rf:view', 'report:view', 'report:export', 'system:configure', 'geofence:manage',
+    'rf:view', 'rf:review', 'report:view', 'report:export', 'system:configure', 'geofence:manage', 'audit:view',
   ],
-  spectrum_analyst: ['mission:view', 'rf:view', 'rf:export', 'report:view'],
+  // Mirrors the backend role table. mission:view_all is read-only access to every operator's missions.
+  spectrum_analyst: ['mission:view', 'mission:view_all', 'rf:view', 'rf:review', 'rf:export', 'report:view'],
 };
 export const ROLE_LABEL: Record<Role, string> = {
   mission_commander: 'Mission Commander', spectrum_analyst: 'Spectrum Analyst',

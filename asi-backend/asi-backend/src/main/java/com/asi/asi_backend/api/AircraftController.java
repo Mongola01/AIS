@@ -35,11 +35,13 @@ public class AircraftController {
 	}
 
 	@GetMapping
-	@Operation(summary = "List configured aircraft with latest telemetry from the operator's missions")
+	@Operation(summary = "List configured aircraft with latest telemetry from the operator's missions",
+		description = "Latest telemetry is taken from the operator's own missions or from records the aircraft sent without a mission (missionId null); other operators' mission telemetry is never included.")
 	public List<Map<String, Object>> list(@AuthenticationPrincipal Jwt jwt) {
 		UUID operator = UUID.nameUUIDFromBytes(("asi.operator:" + jwt.getSubject().trim().toLowerCase(java.util.Locale.ROOT)).getBytes(StandardCharsets.UTF_8));
+		boolean viewAll = com.asi.asi_backend.mission.MissionAccess.canViewAll();
 		List<Map<String, Object>> result = new ArrayList<>();
-		List<String> ownedAircraft = jdbc.queryForList("SELECT DISTINCT a.aircraft_id FROM mission_assignments a JOIN missions m ON m.id=a.mission_id WHERE m.owner_id=? ORDER BY a.aircraft_id", String.class, operator);
+		List<String> ownedAircraft = jdbc.queryForList("SELECT DISTINCT a.aircraft_id FROM mission_assignments a JOIN missions m ON m.id=a.mission_id WHERE (m.owner_id=? OR ?) ORDER BY a.aircraft_id", String.class, operator, viewAll);
 		for (String aircraftId : ownedAircraft) {
 			if (!devices.activeKeys().containsKey(aircraftId)) continue;
 			List<Map<String, Object>> missions = jdbc.query("""
@@ -49,13 +51,13 @@ public class AircraftController {
 				FROM mission_assignments a
 				JOIN missions m ON m.id=a.mission_id
 				LEFT JOIN LATERAL (
-					SELECT recorded_at,sequence_id,latitude,longitude,altitude_m,heading_deg,speed_mps,battery_pct,voltage_v,compute_temp_c,lte_dbm
+					SELECT recorded_at,sequence_id,latitude,longitude,altitude_m,altitude_reference,heading_deg,speed_mps,battery_pct,voltage_v,compute_temp_c,lte_dbm
 					FROM telemetry_records
-					WHERE mission_id=m.id AND aircraft_id=a.aircraft_id
+					WHERE aircraft_id=a.aircraft_id AND (mission_id=m.id OR mission_id IS NULL)
 					ORDER BY recorded_at DESC,sequence_id DESC LIMIT 1
 				) t ON TRUE
 				LEFT JOIN aircraft_status s ON s.aircraft_id=a.aircraft_id
-				WHERE a.aircraft_id=? AND m.owner_id=?
+				WHERE a.aircraft_id=? AND (m.owner_id=? OR ?)
 				ORDER BY t.recorded_at DESC NULLS LAST,a.assigned_at DESC
 				LIMIT 1
 				""", (rs, row) -> {
@@ -71,7 +73,7 @@ public class AircraftController {
 					aircraft.put("heartbeatAt", heartbeat == null ? null : heartbeat.toInstant().toString());
 					aircraft.put("armed", rs.getObject("armed")); aircraft.put("flightMode", rs.getString("flight_mode"));
 					aircraft.put("gpsFix", rs.getString("gps_fix")); aircraft.put("batteryHealthy", rs.getObject("battery_healthy"));
-					aircraft.put("failsafeFlags", rs.getObject("failsafe_flags"));
+					aircraft.put("failsafeFlags", failsafeFlags(rs.getString("failsafe_flags")));
 					if (seen != null) {
 						aircraft.put("sequence", rs.getLong("sequence_id"));
 						aircraft.put("latitude", rs.getDouble("latitude"));
@@ -86,10 +88,21 @@ public class AircraftController {
 						aircraft.put("lteDbm", rs.getObject("lte_dbm"));
 					}
 					return aircraft;
-				}, aircraftId, operator);
+				}, aircraftId, operator, viewAll);
 			if (!missions.isEmpty()) result.add(missions.getFirst());
 		}
 		result.sort(Comparator.comparing(aircraft -> String.valueOf(aircraft.get("id"))));
 		return List.copyOf(result);
+	}
+
+	/** jsonb arrives as a driver PGobject; return it as a JSON array (empty if absent or invalid). */
+	public static java.util.List<Object> failsafeFlags(String json) {
+		if (json == null || json.isBlank()) return java.util.List.of();
+		try {
+			Object parsed = new com.fasterxml.jackson.databind.ObjectMapper().readValue(json, Object.class);
+			return parsed instanceof java.util.List<?> list ? new java.util.ArrayList<>(list) : java.util.List.of();
+		} catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+			return java.util.List.of();
+		}
 	}
 }

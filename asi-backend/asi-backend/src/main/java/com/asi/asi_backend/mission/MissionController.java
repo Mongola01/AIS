@@ -64,18 +64,36 @@ public class MissionController {
 	}
 
 	@GetMapping
-	@Operation(summary = "List operator missions")
+	@Operation(summary = "List missions", description = "Missions the operator owns, newest change first. Roles with mission:view_all (analysts) see every operator's missions read-only; ownedByMe says which are editable.")
 	public List<Map<String, Object>> list(@AuthenticationPrincipal Jwt jwt) {
-		return jdbc.query("SELECT m.id,m.status,m.payload_json,m.validation_json,a.aircraft_id FROM missions m LEFT JOIN mission_assignments a ON a.mission_id=m.id WHERE m.owner_id=? ORDER BY m.updated_at DESC LIMIT 100",
-			(rs, row) -> responseFromRow(rs.getObject("id", UUID.class), rs.getString("status"), rs.getString("payload_json"), rs.getString("validation_json"), rs.getString("aircraft_id")), operatorId(jwt));
+		UUID me = operatorId(jwt);
+		String sql = "SELECT m.id,m.owner_id,m.status,m.payload_json,m.validation_json,m.created_at,m.updated_at,m.submitted_at,a.aircraft_id FROM missions m LEFT JOIN mission_assignments a ON a.mission_id=m.id"
+			+ (MissionAccess.canViewAll() ? "" : " WHERE m.owner_id=?") + " ORDER BY m.updated_at DESC LIMIT 100";
+		org.springframework.jdbc.core.RowMapper<Map<String, Object>> mapper = (rs, row) -> listedMission(rs, me);
+		return MissionAccess.canViewAll() ? jdbc.query(sql, mapper) : jdbc.query(sql, mapper, me);
 	}
 
 	@GetMapping("/{id}")
 	@Operation(summary = "Get a mission")
 	public Map<String, Object> get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-		return jdbc.query("SELECT m.id,m.status,m.payload_json,m.validation_json,a.aircraft_id FROM missions m LEFT JOIN mission_assignments a ON a.mission_id=m.id WHERE m.id=? AND m.owner_id=?",
-			(rs, row) -> responseFromRow(rs.getObject("id", UUID.class), rs.getString("status"), rs.getString("payload_json"), rs.getString("validation_json"), rs.getString("aircraft_id")),
-			id, operatorId(jwt)).stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		UUID me = operatorId(jwt);
+		String sql = "SELECT m.id,m.owner_id,m.status,m.payload_json,m.validation_json,m.created_at,m.updated_at,m.submitted_at,a.aircraft_id FROM missions m LEFT JOIN mission_assignments a ON a.mission_id=m.id WHERE m.id=?"
+			+ (MissionAccess.canViewAll() ? "" : " AND m.owner_id=?");
+		org.springframework.jdbc.core.RowMapper<Map<String, Object>> mapper = (rs, row) -> listedMission(rs, me);
+		List<Map<String, Object>> rows = MissionAccess.canViewAll() ? jdbc.query(sql, mapper, id) : jdbc.query(sql, mapper, id, me);
+		return rows.stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	/** Mission response plus additive record metadata (timestamps, ownership). */
+	private Map<String, Object> listedMission(java.sql.ResultSet rs, UUID me) throws java.sql.SQLException {
+		Map<String, Object> response = new java.util.LinkedHashMap<>(responseFromRow(rs.getObject("id", UUID.class), rs.getString("status"),
+			rs.getString("payload_json"), rs.getString("validation_json"), rs.getString("aircraft_id")));
+		response.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
+		response.put("updatedAt", rs.getTimestamp("updated_at").toInstant().toString());
+		java.sql.Timestamp submitted = rs.getTimestamp("submitted_at");
+		if (submitted != null) response.put("submittedAt", submitted.toInstant().toString());
+		response.put("ownedByMe", me.equals(rs.getObject("owner_id", UUID.class)));
+		return response;
 	}
 
 	@PostMapping("/{id}/validate")
@@ -181,12 +199,28 @@ public class MissionController {
 		if (aircraftId == null || !deviceRegistry.activeKeys().containsKey(aircraftId)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
 		jdbc.update("UPDATE commands SET command_status='expired' WHERE command_status IN ('queued','delivered') AND expires_at < CURRENT_TIMESTAMP AND aircraft_id=?", aircraftId);
 		jdbc.update("UPDATE commands SET command_status='expired' WHERE command_status IN ('queued','delivered') AND aircraft_id=? AND mission_id IN (SELECT id FROM missions WHERE status<>'submitted')", aircraftId);
-		List<Map<String, Object>> missions = jdbc.query("SELECT m.id,m.manifest_json,m.manifest_signature,m.manifest_hmac,m.signature_key_id,m.version FROM missions m JOIN mission_assignments a ON a.mission_id=m.id WHERE a.aircraft_id=? AND m.status='submitted' ORDER BY a.assigned_at LIMIT 10",
-			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class), "manifest", rs.getString("manifest_json"),
-				"signature", java.util.Base64.getEncoder().encodeToString(rs.getBytes("manifest_signature")),
-				"hmac", java.util.Base64.getEncoder().encodeToString(rs.getBytes("manifest_hmac")), "keyId", rs.getString("signature_key_id"), "version", rs.getLong("version")), aircraftId);
+		List<Map<String, Object>> missions = jdbc.query("SELECT m.id,m.manifest_json,m.manifest_signature,m.manifest_hmac,m.signature_key_id,m.version,a.assigned_at FROM missions m JOIN mission_assignments a ON a.mission_id=m.id WHERE a.aircraft_id=? AND m.status='submitted' ORDER BY a.assigned_at LIMIT 10",
+			(rs, row) -> {
+				Map<String, Object> mission = new java.util.LinkedHashMap<>();
+				UUID missionId = rs.getObject("id", UUID.class);
+				String manifest = rs.getString("manifest_json");
+				long version = rs.getLong("version");
+				mission.put("id", missionId); mission.put("manifest", manifest);
+				mission.put("signature", java.util.Base64.getEncoder().encodeToString(rs.getBytes("manifest_signature")));
+				mission.put("hmac", java.util.Base64.getEncoder().encodeToString(rs.getBytes("manifest_hmac")));
+				mission.put("keyId", rs.getString("signature_key_id")); mission.put("version", version);
+				mission.put("assignment", signedAssignment(missionId, aircraftId, version, manifest, rs.getTimestamp("assigned_at").toInstant()));
+				return mission;
+			}, aircraftId);
 		List<Map<String, Object>> commands = jdbc.query("SELECT id,mission_id,command_type,command_status,priority,created_at,expires_at FROM commands WHERE aircraft_id=? AND command_status IN ('queued','delivered') AND expires_at > CURRENT_TIMESTAMP ORDER BY priority DESC,created_at,id LIMIT 100",
-			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class), "missionId", rs.getObject("mission_id", UUID.class), "type", rs.getString("command_type"), "status", rs.getString("command_status"), "priority", rs.getInt("priority"), "createdAt", rs.getTimestamp("created_at").toInstant().toString(), "expiresAt", rs.getTimestamp("expires_at").toInstant().toString()), aircraftId);
+			(rs, row) -> {
+				Map<String, Object> command = new java.util.LinkedHashMap<>();
+				command.put("id", rs.getObject("id", UUID.class)); command.put("missionId", rs.getObject("mission_id", UUID.class));
+				command.put("type", rs.getString("command_type")); command.put("status", rs.getString("command_status")); command.put("priority", rs.getInt("priority"));
+				command.put("createdAt", rs.getTimestamp("created_at").toInstant().toString()); command.put("expiresAt", rs.getTimestamp("expires_at").toInstant().toString());
+				command.put("authorization", signedCommand(command, aircraftId));
+				return command;
+			}, aircraftId);
 		List<Map<String, Object>> missionUpdates = jdbc.query("SELECT m.id,m.status,m.version FROM missions m JOIN mission_assignments a ON a.mission_id=m.id WHERE a.aircraft_id=? AND m.status<>'submitted' ORDER BY a.assigned_at LIMIT 100",
 			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class), "status", rs.getString("status"), "version", rs.getLong("version")), aircraftId);
 		Map<String, Object> body = Map.of("missions", missions, "missionUpdates", missionUpdates, "commands", commands);
@@ -194,6 +228,37 @@ public class MissionController {
 		if (etag.equals(ifNoneMatch)) return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
 		for (Map<String, Object> command : commands) jdbc.update("UPDATE commands SET command_status='delivered', delivered_at=CURRENT_TIMESTAMP WHERE id=? AND command_status='queued'", command.get("id"));
 		return ResponseEntity.ok().eTag(etag).body(body);
+	}
+
+	/**
+	 * Signed binding of a submitted mission to one aircraft (DEVICE_API.md, "Signed assignments and commands"). The
+	 * manifest itself is signed at submit time, before any aircraft is chosen, so the aircraft identity, mission version
+	 * and validity period are carried here and bound to the manifest by its SHA-256.
+	 */
+	private Map<String, Object> signedAssignment(UUID missionId, String aircraftId, long version, String manifest, java.time.Instant assignedAt) {
+		if (!signingService.canSignDocuments()) return null;
+		Map<String, Object> document = new java.util.LinkedHashMap<>();
+		document.put("type", "asi.mission-assignment"); document.put("schemaVersion", 1);
+		document.put("missionId", missionId.toString()); document.put("aircraftId", aircraftId); document.put("missionVersion", version);
+		document.put("manifestSha256", sha256(manifest)); document.put("assignedAt", assignedAt.toString());
+		document.put("expiresAt", assignedAt.plus(signingService.assignmentTtl()).toString());
+		return signedView(signingService.signDocument(document));
+	}
+
+	/** Signed authorisation of a queued command for one aircraft. Aircraft must not act on an unsigned command. */
+	private Map<String, Object> signedCommand(Map<String, Object> command, String aircraftId) {
+		if (!signingService.canSignCommands()) return null;
+		Map<String, Object> document = new java.util.LinkedHashMap<>();
+		document.put("type", "asi.command"); document.put("schemaVersion", 1);
+		document.put("commandId", String.valueOf(command.get("id"))); document.put("missionId", String.valueOf(command.get("missionId")));
+		document.put("aircraftId", aircraftId); document.put("commandType", command.get("type")); document.put("priority", command.get("priority"));
+		document.put("createdAt", command.get("createdAt")); document.put("expiresAt", command.get("expiresAt"));
+		return signedView(signingService.signCommandDocument(document));
+	}
+
+	private static Map<String, Object> signedView(MissionSigningService.SignedDocument signed) {
+		if (signed == null) return null;
+		return Map.of("document", signed.json(), "signature", signed.signatureBase64(), "keyId", signed.keyId());
 	}
 
 	private Map<String, Object> evaluate(MissionDraftRequest draft) {

@@ -1,0 +1,20 @@
+02:06:58 B1 valid signed mission, trusted key
+{"step":"setup via GCS proxy","create":200,"validate":[200,t
+mission.verified mission.verified mission.verified
+  held at exit: missions_held=['4bd0cb03-3414-4e96-8e51-742c2ee9f698', '8ab35d64-6b07-4a91-b0fd-b36ca62dab42', 'afe0fc3e-5d0b-4099-91ed-8e8a2f6c831c']
+02:07:19 B2 same mission, agent trusts a different key id (untrusted signer)
+{"step":"setup via GCS proxy","create":200,"validate":[200,t
+mission.rejected mission.rejected mission.rejected mission.rejected
+  backend failure report:  | events: Mission load failed: unknown_key_id
+02:07:40 B3 manifest older than the agent's age limit (expired)
+{"step":"setup via GCS proxy","create":200,"validate":[200,t
+mission.rejected mission.rejected mission.rejected mission.rejected mission.rejected
+02:08:04 B4 mission assigned to asi-drone-002 (wrong aircraft)
+{"step":"setup via GCS proxy","create":200,"validate":[200,t
+mission.verified mission.verified mission.verified mission.verified mission.verified
+  drone-001 agent ever saw 77e6c555-3802-4c3f-a7d4-2f57dfd9cf30: 0
+--- backend mission status ---
+  4bd0cb03-3414-4e96-8e51-742c2ee9f698 submitted
+  e4098e66-a7a6-4a14-ba1f-fe3f24040579 submitted
+  caba2fb1-2e21-4f8c-99b9-86deec562106 submitted
+  77e6c555-3802-4c3f-a7d4-2f57dfd9cf30 submitted

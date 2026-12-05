@@ -1,7 +1,9 @@
 """MAVSDK (v4 native binding) telemetry source for PX4.
 
 Read-only: it only subscribes to telemetry, requests reporting rates, and reads the SDK's
-connection state. All MAVSDK plugin access goes through ``ReadOnlyAircraft``.
+connection state. All MAVSDK plugin access goes through ``ReadOnlyAircraft``. Only when
+``commands.execution_enabled`` is true does it also build the guarded two-action
+capability (``build_flight_actions``: hold, return to launch) for the command executor.
 
 Identity on the MAVLink network: the agent registers as a COMPANION_COMPUTER, which
 MAVSDK sends as MAV_TYPE_ONBOARD_CONTROLLER (verified against PX4's ``telemetry_status``:
@@ -19,7 +21,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any, AsyncIterator
 
-from app.aircraft.readonly_guard import ReadOnlyAircraft
+from app.aircraft.readonly_guard import FlightActions, ReadOnlyAircraft, build_flight_actions
 from app.aircraft.source import (LinkReport, SourceEvent, SourceNotice, StatusTextReport,
                                  StreamSample)
 from app.core.clock import Clock
@@ -37,8 +39,11 @@ _DROP_REPORT_INTERVAL_S = 5.0
 class MavsdkSource:
     name = "mavsdk"
 
-    def __init__(self, settings: Px4Settings, clock: Clock) -> None:
+    def __init__(self, settings: Px4Settings, clock: Clock, *,
+                 flight_actions_enabled: bool = False) -> None:
         self._settings = settings
+        self._flight_actions_enabled = flight_actions_enabled
+        self.flight_actions: FlightActions | None = None
         self._clock = clock
         self._queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=settings.event_queue_size)
         self._runner: asyncio.Task[None] | None = None
@@ -128,6 +133,9 @@ class MavsdkSource:
     async def _monitor(self, system: Any) -> None:
         aircraft = ReadOnlyAircraft(system)
         tasks: list[asyncio.Task[None]] = []
+        if self._flight_actions_enabled:
+            self.flight_actions = build_flight_actions(system)
+            log.warning("px4.flight_actions_enabled", allowed="hold,return_to_launch")
 
         async def start_streams() -> None:
             await self._apply_rates(aircraft)
@@ -157,6 +165,9 @@ class MavsdkSource:
                 previous = connected
         finally:
             await stop_streams()
+            actions, self.flight_actions = self.flight_actions, None
+            if actions is not None:
+                actions.close()
             aircraft.close()
 
     async def _apply_rates(self, aircraft: ReadOnlyAircraft) -> None:

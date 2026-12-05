@@ -38,7 +38,10 @@ public class TelemetryController {
 	private final JdbcTemplate jdbc;
 	private final TelemetrySocketHandler socketHandler;
 	private final Validator validator;
-	public TelemetryController(JdbcTemplate jdbc, TelemetrySocketHandler socketHandler, Validator validator) { this.jdbc = jdbc; this.socketHandler = socketHandler; this.validator = validator; }
+	private final com.asi.asi_backend.mission.MissionAccess access;
+	public TelemetryController(JdbcTemplate jdbc, TelemetrySocketHandler socketHandler, Validator validator, com.asi.asi_backend.mission.MissionAccess access) {
+		this.jdbc = jdbc; this.socketHandler = socketHandler; this.validator = validator; this.access = access;
+	}
 
 	@PostMapping("/ingest")
 	@Operation(summary = "Ingest an aircraft telemetry batch", description = "Requires signed device authentication headers. Duplicate sequence records are ignored.")
@@ -97,7 +100,13 @@ public class TelemetryController {
 			int inserted = jdbc.update("INSERT INTO camera_detections (id,aircraft_id,mission_id,sequence_id,label,confidence,latitude,longitude,recorded_at,payload_sha256) VALUES (?,?,?,?,?,?,?,?,?,?) ON CONFLICT (aircraft_id,id) DO NOTHING",
 				item.id(), aircraftId, batch.missionId(), item.t(), item.label(), item.confidence(), item.lat(), item.lng(), OffsetDateTime.ofInstant(Instant.ofEpochMilli(item.t()), ZoneOffset.UTC), digest);
 			recordResults.add(result("cameraDetection", recordIndex++, item.id(), inserted == 1 ? "accepted" : "duplicate", null));
-			if (inserted == 1) { cameraInserted++; acceptedCamera.add(Map.of("id", item.id(), "mission", batch.missionId().toString(), "label", item.label(), "confidence", item.confidence(), "lat", item.lat(), "lng", item.lng(), "t", item.t())); }
+			if (inserted == 1) {
+				cameraInserted++;
+				Map<String, Object> camera = new java.util.LinkedHashMap<>();
+				camera.put("id", item.id()); camera.put("mission", batch.missionId() == null ? null : batch.missionId().toString()); camera.put("label", item.label());
+				camera.put("confidence", item.confidence()); camera.put("lat", item.lat()); camera.put("lng", item.lng()); camera.put("t", item.t());
+				acceptedCamera.add(camera);
+			}
 		}
 		List<Map<String, Object>> acceptedEvents = new java.util.ArrayList<>();
 		recordIndex = 0;
@@ -110,7 +119,9 @@ public class TelemetryController {
 			recordResults.add(result("event", recordIndex++, event.id(), inserted == 1 ? "accepted" : "duplicate", null));
 			if (inserted == 1 && batch.missionId() != null) acceptedEvents.add(Map.of("id", event.id(), "t", event.t(), "level", event.level(), "text", event.text()));
 		}
-		if (!acceptedTelemetry.isEmpty() || !acceptedRf.isEmpty() || !acceptedCamera.isEmpty() || !acceptedEvents.isEmpty()) {
+		// The operator stream is scoped to missions (stream_events.mission_id is NOT NULL), so data recorded
+		// without a mission (pre-assignment, between missions) is stored but not relayed live.
+		if (batch.missionId() != null && (!acceptedTelemetry.isEmpty() || !acceptedRf.isEmpty() || !acceptedCamera.isEmpty() || !acceptedEvents.isEmpty())) {
 			Map<String, Object> event = new java.util.LinkedHashMap<>();
 			event.put("missionId", batch.missionId()); event.put("telemetry", acceptedTelemetry); event.put("rfDetections", acceptedRf);
 			event.put("cameraDetections", acceptedCamera); event.put("events", acceptedEvents);
@@ -137,8 +148,7 @@ public class TelemetryController {
 	@GetMapping("/missions/{missionId}")
 	@Operation(summary = "Get mission flight telemetry")
 	public java.util.List<Map<String, Object>> missionTelemetry(@PathVariable UUID missionId, @AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
-		UUID owner = UUID.nameUUIDFromBytes(("asi.operator:" + jwt.getSubject().trim().toLowerCase(java.util.Locale.ROOT)).getBytes(StandardCharsets.UTF_8));
-		ensureOwner(missionId, owner);
+		access.ensureReadable(missionId, jwt);
 		return jdbc.query("SELECT sequence_id,recorded_at,latitude,longitude,altitude_m,altitude_reference,heading_deg,speed_mps,battery_pct,voltage_v,compute_temp_c,lte_dbm,record_source FROM telemetry_records WHERE mission_id=? ORDER BY recorded_at,sequence_id LIMIT 10000",
 			(rs, row) -> {
 				Map<String, Object> value = new java.util.LinkedHashMap<>();
@@ -153,15 +163,46 @@ public class TelemetryController {
 	@GetMapping("/missions/{missionId}/rf")
 	@Operation(summary = "Get mission radio frequency detections")
 	public java.util.List<Map<String, Object>> rf(@PathVariable UUID missionId, @AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
-		UUID owner = UUID.nameUUIDFromBytes(("asi.operator:" + jwt.getSubject().trim().toLowerCase(java.util.Locale.ROOT)).getBytes(StandardCharsets.UTF_8)); ensureOwner(missionId, owner);
-		return jdbc.query("SELECT id,frequency_mhz,signal_dbm,latitude,longitude,recorded_at,confidence,classification,review_status FROM rf_detections WHERE mission_id=? ORDER BY recorded_at,id LIMIT 10000",
-			(rs, row) -> Map.of("id", rs.getString("id"), "freqMHz", rs.getDouble("frequency_mhz"), "dbm", rs.getDouble("signal_dbm"), "lat", rs.getDouble("latitude"), "lng", rs.getDouble("longitude"), "t", rs.getTimestamp("recorded_at").toInstant().toEpochMilli(), "confidence", rs.getDouble("confidence"), "classification", rs.getString("classification"), "status", rs.getString("review_status")), missionId);
+		access.ensureReadable(missionId, jwt);
+		return jdbc.query("SELECT d.id,d.frequency_mhz,d.signal_dbm,d.latitude,d.longitude,d.recorded_at,d.confidence,d.classification,d.review_status,d.reviewed_at,o.username AS reviewer FROM rf_detections d LEFT JOIN operators o ON o.id=d.reviewed_by WHERE d.mission_id=? ORDER BY d.recorded_at,d.id LIMIT 10000",
+			(rs, row) -> rfView(rs), missionId);
+	}
+
+	@PostMapping("/missions/{missionId}/rf/{detectionId}/review")
+	@Operation(summary = "Mark an RF detection as reviewed",
+		description = "Records that an operator has reviewed the detection, with who and when. The aircraft's classification and confidence are not changed. Repeating the call keeps the first review.")
+	@Transactional
+	public Map<String, Object> review(@PathVariable UUID missionId, @PathVariable String detectionId,
+		@AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt, HttpServletRequest request) {
+		access.ensureReadable(missionId, jwt);
+		UUID reviewer = com.asi.asi_backend.mission.MissionAccess.operatorId(jwt);
+		java.util.List<String> aircraft = jdbc.queryForList("SELECT aircraft_id FROM rf_detections WHERE mission_id=? AND id=?", String.class, missionId, detectionId);
+		if (aircraft.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		if (aircraft.size() > 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "Detection id is ambiguous within this mission.");
+		int changed = jdbc.update("UPDATE rf_detections SET review_status='reviewed',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE mission_id=? AND id=? AND review_status='new'",
+			reviewer, missionId, detectionId);
+		if (changed == 1) {
+			jdbc.update("INSERT INTO audit_events (id,actor_id,event_type,subject_type,subject_id,outcome,correlation_id,details_json) VALUES (?,?, 'rf.detection.reviewed','rf_detection',?,'success',?,?)",
+				UUID.randomUUID(), reviewer, detectionId, String.valueOf(request.getAttribute("correlationId")), "{\"missionId\":\"" + missionId + "\"}");
+		}
+		return jdbc.query("SELECT d.id,d.frequency_mhz,d.signal_dbm,d.latitude,d.longitude,d.recorded_at,d.confidence,d.classification,d.review_status,d.reviewed_at,o.username AS reviewer FROM rf_detections d LEFT JOIN operators o ON o.id=d.reviewed_by WHERE d.mission_id=? AND d.id=?",
+			(rs, row) -> rfView(rs), missionId, detectionId).getFirst();
+	}
+
+	private static Map<String, Object> rfView(java.sql.ResultSet rs) throws java.sql.SQLException {
+		Map<String, Object> value = new java.util.LinkedHashMap<>();
+		value.put("id", rs.getString("id")); value.put("freqMHz", rs.getDouble("frequency_mhz")); value.put("dbm", rs.getDouble("signal_dbm"));
+		value.put("lat", rs.getDouble("latitude")); value.put("lng", rs.getDouble("longitude")); value.put("t", rs.getTimestamp("recorded_at").toInstant().toEpochMilli());
+		value.put("confidence", rs.getDouble("confidence")); value.put("classification", rs.getString("classification")); value.put("status", rs.getString("review_status"));
+		java.sql.Timestamp reviewedAt = rs.getTimestamp("reviewed_at");
+		if (reviewedAt != null) { value.put("reviewedAt", reviewedAt.toInstant().toString()); value.put("reviewedBy", rs.getString("reviewer")); }
+		return value;
 	}
 
 	@GetMapping("/missions/{missionId}/camera")
 	@Operation(summary = "Get mission camera detections")
 	public java.util.List<Map<String, Object>> camera(@PathVariable UUID missionId, @AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
-		UUID owner = UUID.nameUUIDFromBytes(("asi.operator:" + jwt.getSubject().trim().toLowerCase(java.util.Locale.ROOT)).getBytes(StandardCharsets.UTF_8)); ensureOwner(missionId, owner);
+		access.ensureReadable(missionId, jwt);
 		return jdbc.query("SELECT id,label,confidence,latitude,longitude,recorded_at FROM camera_detections WHERE mission_id=? ORDER BY recorded_at,id LIMIT 10000",
 			(rs, row) -> Map.of("id", rs.getString("id"), "label", rs.getString("label"), "confidence", rs.getDouble("confidence"), "lat", rs.getDouble("latitude"), "lng", rs.getDouble("longitude"), "t", rs.getTimestamp("recorded_at").toInstant().toEpochMilli(), "mission", missionId.toString()), missionId);
 	}
@@ -169,14 +210,10 @@ public class TelemetryController {
 	@GetMapping("/missions/{missionId}/events")
 	@Operation(summary = "Get mission events")
 	public java.util.List<Map<String, Object>> events(@PathVariable UUID missionId, @AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
-		UUID owner = UUID.nameUUIDFromBytes(("asi.operator:" + jwt.getSubject().trim().toLowerCase(java.util.Locale.ROOT)).getBytes(StandardCharsets.UTF_8)); ensureOwner(missionId, owner);
+		access.ensureReadable(missionId, jwt);
 		return jdbc.query("SELECT id,occurred_at,level,event_text FROM mission_events WHERE mission_id=? ORDER BY occurred_at,id LIMIT 1000",
 			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class).getMostSignificantBits() & Long.MAX_VALUE, "t", rs.getTimestamp("occurred_at").toInstant().toEpochMilli(), "level", rs.getString("level"), "text", rs.getString("event_text")), missionId);
 	}
 
-	private void ensureOwner(UUID missionId, UUID owner) {
-		Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM missions WHERE id=? AND owner_id=?", Integer.class, missionId, owner);
-		if (count == null || count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-	}
 
 }

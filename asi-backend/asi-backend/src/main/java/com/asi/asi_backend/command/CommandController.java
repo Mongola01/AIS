@@ -31,7 +31,8 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 @SecurityRequirement(name = "OperatorBearer")
 public class CommandController {
 	private final JdbcTemplate jdbc;
-	public CommandController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+	private final com.asi.asi_backend.mission.MissionAccess access;
+	public CommandController(JdbcTemplate jdbc, com.asi.asi_backend.mission.MissionAccess access) { this.jdbc = jdbc; this.access = access; }
 
 	@PostMapping
 	@Operation(summary = "Queue a command for an assigned aircraft")
@@ -68,9 +69,7 @@ public class CommandController {
 	@GetMapping
 	@Operation(summary = "List commands for a mission")
 	public List<Map<String, Object>> list(@RequestParam UUID missionId, @AuthenticationPrincipal Jwt jwt) {
-		UUID operator = operatorId(jwt);
-		Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM missions WHERE id=? AND owner_id=?", Integer.class, missionId, operator);
-		if (count == null || count == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		access.ensureReadable(missionId, jwt);
 		return jdbc.query("SELECT id,command_type,command_status,rejection_reason,priority,created_at,expires_at FROM commands WHERE mission_id=? ORDER BY created_at DESC LIMIT 100",
 			(rs, row) -> {
 				Map<String, Object> item = new java.util.LinkedHashMap<>();

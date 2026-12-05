@@ -119,6 +119,87 @@ def test_close_tolerates_plugins_without_destroy():
 
 def test_forbidden_plugin_list_covers_every_flight_affecting_plugin():
     from app.aircraft.readonly_guard import FORBIDDEN_MAVSDK_PLUGINS
-    for name in ("action", "offboard", "mission", "mission_raw", "manual_control", "camera",
-                 "gimbal", "geofence", "failure", "shell", "ftp", "calibration"):
+    for name in ("offboard", "mission", "mission_raw", "manual_control", "camera",
+                 "gimbal", "gripper", "winch", "shell", "failure", "geofence", "follow_me"):
         assert name in FORBIDDEN_MAVSDK_PLUGINS
+
+
+# ---- Stage 6: guarded flight actions (deliberate, reviewed change) -----------------------
+class FakeAction:
+    """Stands in for MAVSDK ActionAsync; records every call that reaches it."""
+
+    def __init__(self, fail=None):
+        self.calls, self.fail, self.destroyed = [], fail, False
+
+    def __getattr__(self, name):
+        async def call(*args):
+            self.calls.append(name)
+            if self.fail:
+                raise self.fail
+        return call
+
+    def destroy(self):
+        self.destroyed = True
+
+
+@pytest.mark.parametrize("name", ["arm", "arm_force", "disarm", "takeoff", "land", "kill",
+                                  "terminate", "reboot", "shutdown", "goto_location", "do_orbit",
+                                  "set_actuator", "set_relay", "set_home", "set_gps_global_origin",
+                                  "set_takeoff_altitude", "set_return_to_launch_altitude",
+                                  "set_current_speed", "transition_to_fixedwing"])
+async def test_only_hold_and_return_to_launch_can_reach_the_action_plugin(name):
+    from app.aircraft.readonly_guard import ReadOnlyViolation, build_flight_actions
+    action = FakeAction()
+    actions = build_flight_actions(None, action=action)
+    with pytest.raises(ReadOnlyViolation):
+        await actions.request(name)
+    with pytest.raises(ReadOnlyViolation):
+        getattr(actions, name)
+    assert action.calls == []
+
+
+async def test_allowed_actions_reach_px4_and_errors_become_outcomes():
+    from app.aircraft.readonly_guard import build_flight_actions
+    action = FakeAction()
+    actions = build_flight_actions(None, action=action)
+    assert (await actions.request("hold")).ok and (await actions.request("return_to_launch")).ok
+    assert action.calls == ["hold", "return_to_launch"]
+
+    from mavsdk.plugins.action import ActionError, ActionResult
+    native = ActionError(ActionResult.COMMAND_DENIED, "hold()")
+    denied = await build_flight_actions(None, action=FakeAction(fail=native)).request("hold")
+    assert not denied.ok and denied.code == "px4_command_denied"
+
+    class Legacy:
+        class result:
+            name = "TIMEOUT"
+
+    err = RuntimeError("timeout")
+    err._result = Legacy()
+    timed = await build_flight_actions(None, action=FakeAction(fail=err)).request("hold")
+    assert not timed.ok and timed.code == "px4_timeout"
+
+
+def test_flight_actions_cannot_be_modified_or_unwrapped():
+    from app.aircraft.readonly_guard import ReadOnlyViolation, build_flight_actions
+    action = FakeAction()
+    actions = build_flight_actions(None, action=action)
+    with pytest.raises(ReadOnlyViolation):
+        actions.extra = 1
+    for attr in ("_target", "_action", "action", "_plugin"):
+        with pytest.raises(ReadOnlyViolation):
+            getattr(actions, attr)
+    actions.close()
+    assert action.destroyed
+
+
+def test_flight_actions_are_built_only_when_execution_is_enabled():
+    from app.adapters.mavsdk_source import MavsdkSource
+    from app.core.clock import SystemClock
+    from app.core.config import load_settings
+    from pathlib import Path
+    cfg = Path(__file__).resolve().parents[2] / "config"
+    settings = load_settings(environment="testing", config_dir=cfg)
+    assert settings.commands.execution_enabled is False
+    source = MavsdkSource(settings.px4, SystemClock())
+    assert source._flight_actions_enabled is False and source.flight_actions is None

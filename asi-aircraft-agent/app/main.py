@@ -11,13 +11,15 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from app.core.config import ConfigError, load_settings
+from app.storage.gateway import StorageError
 from app.core.lifecycle import Agent
 from app.core.logging import configure_logging, get_logger
 
 
 def _parse(argv: list[str] | None) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="asi-agent",
-                                description="ASI Aircraft Agent, Stage 3: read-only PX4 monitor")
+                                description="ASI Aircraft Agent, Stage 4: read-only PX4 monitor with "
+                                            "backend communication and mission sync")
     p.add_argument("--env", help="environment: development|simulation|testing|onboard")
     p.add_argument("--config-dir", help="directory with base.toml and <env>.toml")
     p.add_argument("--display", choices=["table", "jsonl", "off"], help="terminal output mode")
@@ -63,7 +65,15 @@ def cli(argv: list[str] | None = None) -> int:
     configure_logging(settings.logging, settings.aircraft_id)
     get_logger("main").info("config.loaded", environment=settings.environment)
     try:
-        return asyncio.run(_run(Agent(settings), args.duration))
+        agent = Agent(settings)
+    except ConfigError as exc:
+        print(f"configuration error: {exc}", file=sys.stderr)
+        return 2
+    except StorageError as exc:
+        print(f"storage error ({exc.code}): {exc}", file=sys.stderr)
+        return 3
+    try:
+        return asyncio.run(_run(agent, args.duration))
     except KeyboardInterrupt:
         return 0
 

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { api, ApiError } from '../../services/api';
 import type { CameraDetection, RFDetection, TelemetryRecord } from '../../types';
-import { useOperationsStore } from '../../store/operationsStore';
+import { useOperationsStore, type AircraftStatusUpdate } from '../../store/operationsStore';
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const number = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -38,6 +38,22 @@ function rfDetections(value: unknown): RFDetection[] {
   });
 }
 
+const LINK_STATES = ['connected', 'disconnected', 'unknown', 'stale'] as const;
+const optionalBool = (value: unknown): boolean | null => typeof value === 'boolean' ? value : null;
+const optionalText = (value: unknown): string | null => typeof value === 'string' ? value : null;
+
+/** Parses a backend `aircraftStatus` message. These messages carry no missionId; they are scoped by aircraft. */
+export function aircraftStatus(payload: Record<string, unknown>): AircraftStatusUpdate | null {
+  if (payload.type !== 'aircraftStatus' || typeof payload.aircraftId !== 'string') return null;
+  const linkState = LINK_STATES.find((state) => state === payload.linkState);
+  if (!linkState) return null;
+  return {
+    aircraftId: payload.aircraftId, linkState, heartbeatAt: optionalText(payload.heartbeatAt), armed: optionalBool(payload.armed),
+    flightMode: optionalText(payload.flightMode), gpsFix: optionalText(payload.gpsFix), batteryHealthy: optionalBool(payload.batteryHealthy),
+    failsafeFlags: Array.isArray(payload.failsafeFlags) ? payload.failsafeFlags : [],
+  };
+}
+
 function cameraDetections(value: unknown): CameraDetection[] {
   if (!Array.isArray(value)) throw new Error('Camera detection batch is not an array.');
   return value.map((item): CameraDetection => {
@@ -55,6 +71,7 @@ export function useOperationalStream(missionIds: string[], selectedMissionId: st
   const setStreamError = useOperationsStore((state) => state.setStreamError);
   const applyTelemetry = useOperationsStore((state) => state.applyTelemetry);
   const applyDetections = useOperationsStore((state) => state.applyDetections);
+  const applyAircraftStatus = useOperationsStore((state) => state.applyAircraftStatus);
 
   const missionIdsKey = [...new Set(missionIds)].join('|');
   useEffect(() => {
@@ -93,7 +110,10 @@ export function useOperationalStream(missionIds: string[], selectedMissionId: st
         next.onmessage = (event) => {
           try {
             const payload: unknown = JSON.parse(String(event.data));
-            if (!isObject(payload) || payload.missionId !== missionId) return;
+            if (!isObject(payload)) return;
+            const status = aircraftStatus(payload);
+            if (status) { applyAircraftStatus(status); return; }
+            if (payload.missionId !== missionId) return;
             const records = telemetryRecords(payload.telemetry);
             if (records.length) applyTelemetry(missionId, records);
             applyDetections(missionId, rfDetections(payload.rfDetections), cameraDetections(payload.cameraDetections));
@@ -156,5 +176,5 @@ export function useOperationalStream(missionIds: string[], selectedMissionId: st
       setStreamState('offline');
       setStreamError(null);
     };
-  }, [missionIdsKey, selectedMissionId, token, loadMissionData, setStreamState, setStreamError, applyTelemetry, applyDetections]);
+  }, [missionIdsKey, selectedMissionId, token, loadMissionData, setStreamState, setStreamError, applyTelemetry, applyDetections, applyAircraftStatus]);
 }

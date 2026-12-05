@@ -41,14 +41,21 @@ asi:
     ed25519-private-key-base64: ${ASI_MISSION_ED25519_PRIVATE_KEY_BASE64:}
     hmac-key-base64: ${ASI_MISSION_HMAC_KEY_BASE64:}
     key-id: ${ASI_MISSION_SIGNING_KEY_ID:}
+    # Optional: derived from the private key when empty; startup fails if it is set and does not match.
     ed25519-public-key-base64: ${ASI_MISSION_ED25519_PUBLIC_KEY_BASE64:}
+    # How long a signed mission assignment stays valid for the aircraft (ISO-8601 duration).
+    assignment-ttl: ${ASI_MISSION_ASSIGNMENT_TTL:PT24H}
+    # Separate Ed25519 key for command authorisations (purpose "command"). When empty, a distinct key is derived
+    # from the mission key for development, with a warning; provision a separate key in production.
+    command-ed25519-private-key-base64: ${ASI_COMMAND_ED25519_PRIVATE_KEY_BASE64:}
+    command-key-id: ${ASI_COMMAND_SIGNING_KEY_ID:}
   device-keys-file: ${ASI_DEVICE_KEYS_FILE:}
+  # Bound by DeviceRegistry (@ConfigurationProperties(prefix = "asi")) as the list asi.devices[n].
   devices:
-    devices:
-      - id: ${ASI_DEVICE_0_ID:}
-        hmac-key-base64: ${ASI_DEVICE_0_HMAC_KEY_BASE64:}
-      - id: ${ASI_DEVICE_1_ID:}
-        hmac-key-base64: ${ASI_DEVICE_1_HMAC_KEY_BASE64:}
+    - id: ${ASI_DEVICE_0_ID:}
+      hmac-key-base64: ${ASI_DEVICE_0_HMAC_KEY_BASE64:}
+    - id: ${ASI_DEVICE_1_ID:}
+      hmac-key-base64: ${ASI_DEVICE_1_HMAC_KEY_BASE64:}
   web:
     allowed-origins: ${ASI_ALLOWED_ORIGINS:}
   geocoding:
