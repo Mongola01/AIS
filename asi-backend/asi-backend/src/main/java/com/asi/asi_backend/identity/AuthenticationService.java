@@ -175,8 +175,9 @@ public class AuthenticationService {
 	private static Map<String, List<String>> rolePermissions() {
 		Map<String, List<String>> roles = new HashMap<>();
 		roles.put("mission_commander", List.of("mission:view", "mission:create", "mission:approve", "mission:execute",
-			"mission:abort", "rf:view", "report:view", "report:export", "system:configure", "geofence:manage"));
-		roles.put("spectrum_analyst", List.of("mission:view", "rf:view", "rf:export", "report:view"));
+			"mission:abort", "rf:view", "rf:review", "report:view", "report:export", "system:configure", "geofence:manage", "audit:view"));
+		// Analysts plan no missions of their own; mission:view_all lets them read (never change) every mission.
+		roles.put("spectrum_analyst", List.of("mission:view", "mission:view_all", "rf:view", "rf:review", "rf:export", "report:view"));
 		return Map.copyOf(roles);
 	}
 

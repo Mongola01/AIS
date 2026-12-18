@@ -13,9 +13,16 @@ describe('role-based navigation', () => {
     renderAs('mission_commander');
     expect(screen.getByRole('link', { name: /Settings/ })).toBeInTheDocument();
   });
-  it('hides Settings from the analyst but keeps RF Intelligence', () => {
+  it('hides Settings from the analyst but keeps Detections', () => {
     renderAs('spectrum_analyst');
     expect(screen.queryByRole('link', { name: /Settings/ })).toBeNull();
-    expect(screen.getByRole('link', { name: /RF Intelligence/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Detections/ })).toBeInTheDocument();
+  });
+  it('groups navigation and offers a labelled sign-out button', () => {
+    renderAs('mission_commander');
+    expect(screen.getByRole('list', { name: 'Operations' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Aircraft/ })).toHaveAttribute('href', '/fleet');
+    expect(screen.getByRole('link', { name: /Events/ })).toHaveAttribute('href', '/events');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
   });
 });

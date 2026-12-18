@@ -1,0 +1,39 @@
+# Output of: node system-capture.mjs   (2026-12-05, whole system started with ./run-system.sh --execute-commands)
+# PX4 SIH simulator only. No hardware, no Raspberry Pi. Stream ticket in the page-error line redacted.
+07:19:17Z  screenshot 01-sign-in.png
+07:19:24Z  signed in as commander
+07:19:27Z  screenshot 02-aircraft-connected.png
+07:19:30Z  screenshot 03-overview-live-aircraft.png
+07:19:41Z  screenshot 04-geofence-simulation-area.png
+07:20:06Z  screenshot 05-planning-route-drawn.png
+07:20:09Z  screenshot 06-planning-validated.png
+07:20:11Z  screenshot 07-planning-submit-confirm.png
+07:20:20Z  screenshot 08-planning-assigned.png
+07:20:20Z  mission validated, submitted (signed) and assigned via the UI
+07:21:14Z  screenshot 09-live-mission-loaded.png
+07:21:14Z  simulator safety pilot: arm + takeoff
+07:21:38Z  pilot: airborne alt 15.1
+mode=TAKEOFF armed=True in_air=True alt=19.0
+07:21:44Z  screenshot 10-live-airborne.png
+07:21:45Z  screenshot 11-command-hold-confirm-dialog.png
+07:21:48Z  screenshot 12-command-hold-sent.png
+07:22:00Z  hold confirmed by aircraft: true
+07:22:02Z  screenshot 13-command-hold-confirmed.png
+07:22:17Z  return to launch confirmed by aircraft: true
+07:22:33Z  screenshot 14-command-rtl-confirmed.png
+07:22:33Z  screenshot 15-command-history-lifecycle.png
+07:22:39Z  screenshot 16-events-commands.png
+07:22:40Z  screenshot 17-events-audit-log.png
+07:22:45Z  screenshot 18-system-health.png
+07:22:50Z  simulator: mode=HOLD armed=False in_air=False alt=-0.1
+07:22:57Z  screenshot 19-flight-replay.png
+07:23:02Z  screenshot 20-aircraft-after-flight.png
+07:23:07Z  screenshot 21-geofences-malawi-reference-boundaries.png
+07:23:28Z  screenshot 22-planning-map-malawi-districts.png
+07:23:35Z  screenshot 23-live-map-after-flight.png
+07:23:35Z  page errors: Firefox can’t establish a connection to the server at ws://127.0.0.1:5173/api/v1/stream?missionId=f8df871d-f4cd-4195-a33e-f88b342f1a16&ticket=<redacted>. | The connection to ws://127.0.0.1:5173/api/v1/stream?missionId=f8df871d-f4cd-4195-a33e-f88b342f1a16&ticket=<redacted> was interrupted while the page was loading.; duration 269 s
+
+# The two page errors are the live websocket being closed when the script navigates away from Live Operations.
+# Screenshots 22-23 in screenshots/ were re-taken after the reference-boundary style was made more visible
+# (purple dashed); 24 is the live map from this run (its 23 above). The basemap tiles did not load at country
+# zoom in headless Firefox, so 22-23 show the district outlines on a plain background.

@@ -1,0 +1,50 @@
+........................................................................ [ 24%]
+........................................................................ [ 48%]
+........................................................................ [ 72%]
+........................................................................ [ 97%]
+........                                                                 [100%]
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.15.2-final-0 ________________
+
+Name                                Stmts   Miss  Cover
+-------------------------------------------------------
+app/__init__.py                         0      0   100%
+app/adapters/__init__.py                0      0   100%
+app/adapters/mavsdk_source.py         146    120    18%
+app/adapters/mock_source.py            32      1    97%
+app/aircraft/__init__.py                0      0   100%
+app/aircraft/display.py                27      3    89%
+app/aircraft/health.py                 14      1    93%
+app/aircraft/link_monitor.py           55      0   100%
+app/aircraft/normaliser.py             91      5    95%
+app/aircraft/readonly_guard.py         40      5    88%
+app/aircraft/recorder.py               30      1    97%
+app/aircraft/snapshot.py               67      0   100%
+app/aircraft/source.py                 32      0   100%
+app/aircraft/status_classifier.py      77      1    99%
+app/communication/__init__.py           0      0   100%
+app/communication/client.py           194     13    93%
+app/communication/mapping.py          101      2    98%
+app/communication/publisher.py        162     11    93%
+app/communication/service.py          114     13    89%
+app/communication/signing.py           45      1    98%
+app/core/__init__.py                    0      0   100%
+app/core/clock.py                      53      2    96%
+app/core/config.py                    185      2    99%
+app/core/lifecycle.py                 148      7    95%
+app/core/logging.py                    57      1    98%
+app/core/supervisor.py                 20      0   100%
+app/domain/__init__.py                  0      0   100%
+app/domain/altitude.py                  8      0   100%
+app/domain/readings.py                 40      1    98%
+app/domain/status.py                   62      0   100%
+app/domain/telemetry.py                29      1    97%
+app/main.py                            59     59     0%
+app/mission/__init__.py                 0      0   100%
+app/mission/keys.py                    57      4    93%
+app/mission/schema.py                  38      0   100%
+app/mission/sync.py                   160     10    94%
+app/mission/verifier.py                94      3    97%
+-------------------------------------------------------
+TOTAL                                2237    267    88%
+296 passed in 32.75s

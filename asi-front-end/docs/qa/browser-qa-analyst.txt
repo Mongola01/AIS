@@ -1,0 +1,112 @@
+PASS  Login step 1 → MFA step
+PASS  MFA → authenticated shell
+PASS  / @1440px renders "Overview"
+PASS  / @1440px no horizontal overflow — {"doc":0,"content":0}
+PASS  / axe WCAG 2.2 A/AA violations
+PASS  /live @1440px renders "Live Operations"
+PASS  /live @1440px no horizontal overflow — {"doc":0,"content":0}
+PASS  /live axe WCAG 2.2 A/AA violations
+PASS  /planning @1440px renders "Mission Planning"
+PASS  /planning @1440px no horizontal overflow — {"doc":0,"content":0}
+PASS  /planning axe WCAG 2.2 A/AA violations
+PASS  /fleet @1440px renders "Aircraft"
+PASS  /fleet @1440px no horizontal overflow — {"doc":0,"content":0}
+PASS  /fleet axe WCAG 2.2 A/AA violations
+PASS  /rf @1440px renders "Detections"
+PASS  /rf @1440px no horizontal overflow — {"doc":0,"content":0}
+PASS  /rf axe WCAG 2.2 A/AA violations
+PASS  /events @1440px renders "Events"
+PASS  /events @1440px no horizontal overflow — {"doc":0,"content":0}
+PASS  /events axe WCAG 2.2 A/AA violations
+PASS  /history @1440px renders "Flight Replay"
+PASS  /history @1440px no horizontal overflow — {"doc":0,"content":0}
+PASS  /history axe WCAG 2.2 A/AA violations
+PASS  /reports @1440px renders "Reports"
+PASS  /reports @1440px no horizontal overflow — {"doc":0,"content":0}
+PASS  /reports axe WCAG 2.2 A/AA violations
+PASS  /geofences @1440px renders "Airspace & Geofences"
+PASS  /geofences @1440px no horizontal overflow — {"doc":0,"content":0}
+PASS  /geofences axe WCAG 2.2 A/AA violations
+PASS  /health @1440px renders "System Health"
+PASS  /health @1440px no horizontal overflow — {"doc":0,"content":0}
+PASS  /health axe WCAG 2.2 A/AA violations
+PASS  / @1280px renders "Overview"
+PASS  / @1280px no horizontal overflow — {"doc":0,"content":0}
+PASS  /live @1280px renders "Live Operations"
+PASS  /live @1280px no horizontal overflow — {"doc":0,"content":0}
+PASS  /planning @1280px renders "Mission Planning"
+PASS  /planning @1280px no horizontal overflow — {"doc":0,"content":0}
+PASS  /fleet @1280px renders "Aircraft"
+PASS  /fleet @1280px no horizontal overflow — {"doc":0,"content":0}
+PASS  /rf @1280px renders "Detections"
+PASS  /rf @1280px no horizontal overflow — {"doc":0,"content":0}
+PASS  /events @1280px renders "Events"
+PASS  /events @1280px no horizontal overflow — {"doc":0,"content":0}
+PASS  /history @1280px renders "Flight Replay"
+PASS  /history @1280px no horizontal overflow — {"doc":0,"content":0}
+PASS  /reports @1280px renders "Reports"
+PASS  /reports @1280px no horizontal overflow — {"doc":0,"content":0}
+PASS  /geofences @1280px renders "Airspace & Geofences"
+PASS  /geofences @1280px no horizontal overflow — {"doc":0,"content":0}
+PASS  /health @1280px renders "System Health"
+PASS  /health @1280px no horizontal overflow — {"doc":0,"content":0}
+PASS  / @1024px renders "Overview"
+PASS  / @1024px no horizontal overflow — {"doc":0,"content":0}
+PASS  /live @1024px renders "Live Operations"
+PASS  /live @1024px no horizontal overflow — {"doc":0,"content":0}
+PASS  /planning @1024px renders "Mission Planning"
+PASS  /planning @1024px no horizontal overflow — {"doc":0,"content":0}
+PASS  /fleet @1024px renders "Aircraft"
+PASS  /fleet @1024px no horizontal overflow — {"doc":0,"content":0}
+PASS  /rf @1024px renders "Detections"
+PASS  /rf @1024px no horizontal overflow — {"doc":0,"content":0}
+PASS  /events @1024px renders "Events"
+PASS  /events @1024px no horizontal overflow — {"doc":0,"content":0}
+PASS  /history @1024px renders "Flight Replay"
+PASS  /history @1024px no horizontal overflow — {"doc":0,"content":0}
+PASS  /reports @1024px renders "Reports"
+PASS  /reports @1024px no horizontal overflow — {"doc":0,"content":0}
+PASS  /geofences @1024px renders "Airspace & Geofences"
+PASS  /geofences @1024px no horizontal overflow — {"doc":0,"content":0}
+PASS  /health @1024px renders "System Health"
+PASS  /health @1024px no horizontal overflow — {"doc":0,"content":0}
+PASS  / @768px renders "Overview"
+PASS  / @768px no horizontal overflow — {"doc":0,"content":0}
+PASS  /live @768px renders "Live Operations"
+PASS  /live @768px no horizontal overflow — {"doc":0,"content":0}
+PASS  /planning @768px renders "Mission Planning"
+PASS  /planning @768px no horizontal overflow — {"doc":0,"content":0}
+PASS  /fleet @768px renders "Aircraft"
+PASS  /fleet @768px no horizontal overflow — {"doc":0,"content":0}
+PASS  /rf @768px renders "Detections"
+PASS  /rf @768px no horizontal overflow — {"doc":0,"content":0}
+PASS  /events @768px renders "Events"
+PASS  /events @768px no horizontal overflow — {"doc":0,"content":0}
+PASS  /history @768px renders "Flight Replay"
+PASS  /history @768px no horizontal overflow — {"doc":0,"content":0}
+PASS  /reports @768px renders "Reports"
+PASS  /reports @768px no horizontal overflow — {"doc":0,"content":0}
+PASS  /geofences @768px renders "Airspace & Geofences"
+PASS  /geofences @768px no horizontal overflow — {"doc":0,"content":0}
+PASS  /health @768px renders "System Health"
+PASS  /health @768px no horizontal overflow — {"doc":0,"content":0}
+PASS  First Tab stop is the skip link — Skip to main content
+PASS  Skip link moves focus to main
+PASS  Live context bar shows mission, aircraft, live updates — MISSION CABA2FB1 · Cancelled AIRCRAFT ASI-DRONE-001 STALE LIVE UPDATES NOT AVAILABLE DATA REFRESHED 5 s ago Live data Training simulation
+PASS  Commands disabled with an explanation (no eligible mission selected) — AIRCRAFT 2 asi-drone-001 Stale Mission caba2fb1 · battery 100% · 2 h 25 min ago asi-drone-002 Unavailable Mission 77e6c555 · battery — · Never
+PASS  Training view is labelled as simulation
+PASS  Planning tools have visible text labels — Select, Survey area, Route, Waypoint, Generate grid, Delete waypoint
+PASS  Analyst sees a view-only explanation and disabled editing tools
+PASS  Tabs move with arrow keys
+PASS  Aircraft page lists every registered aircraft from GET /devices — asi-drone-001, asi-drone-002
+PASS  Analyst sees backend missions in Live Operations — 6 listed
+PASS  Events: audit log withheld from analysts
+PASS  Settings: signing keys with SHA-256 fingerprints from GET /signing/keys — 5
+PASS  Detections: no "review endpoint missing" notice remains
+PASS  Narrow screen: menu opens navigation drawer — none
+PASS  / @600px no horizontal overflow — 0
+PASS  Sign-out returns to sign-in with confirmation
+PASS  No access token in browser storage
+PASS  No console errors
+
+110/110 checks passed

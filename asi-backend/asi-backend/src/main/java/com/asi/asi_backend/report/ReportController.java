@@ -78,7 +78,7 @@ public class ReportController {
 	}
 
 	private Map<String, Object> report(UUID missionId, UUID owner) {
-		List<Map<String, Object>> missionRows = jdbc.query("SELECT id,name,status,validation_json,manifest_json,manifest_signature,manifest_hmac,signature_key_id,geofence_version,created_at,submitted_at,completed_at FROM missions WHERE id=? AND owner_id=?",
+		List<Map<String, Object>> missionRows = jdbc.query("SELECT id,name,status,validation_json,manifest_json,manifest_signature,manifest_hmac,signature_key_id,geofence_version,created_at,submitted_at,completed_at FROM missions WHERE id=? AND (owner_id=? OR ?)",
 			(rs, row) -> {
 				Map<String, Object> data = new LinkedHashMap<>(); data.put("id", rs.getObject("id", UUID.class)); data.put("name", rs.getString("name"));
 				data.put("status", rs.getString("status")); data.put("validation", readJson(rs.getString("validation_json")));
@@ -86,7 +86,7 @@ public class ReportController {
 				data.put("hmac", base64(rs.getBytes("manifest_hmac"))); data.put("keyId", rs.getString("signature_key_id"));
 				data.put("geofenceVersion", rs.getString("geofence_version")); data.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
 				data.put("submittedAt", instant(rs.getTimestamp("submitted_at"))); data.put("completedAt", instant(rs.getTimestamp("completed_at"))); return data;
-			}, missionId, owner);
+			}, missionId, owner, com.asi.asi_backend.mission.MissionAccess.canViewAll());
 		if (missionRows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		List<Map<String, Object>> telemetry = jdbc.query("SELECT sequence_id,recorded_at,latitude,longitude,altitude_m,heading_deg,speed_mps,battery_pct,voltage_v,compute_temp_c,lte_dbm,record_source FROM telemetry_records WHERE mission_id=? ORDER BY recorded_at,sequence_id LIMIT 10000",
 			(rs, row) -> row("type", "telemetry", "seq", rs.getLong("sequence_id"), "t", rs.getTimestamp("recorded_at").toInstant().toString(), "lat", rs.getDouble("latitude"), "lng", rs.getDouble("longitude"), "alt", rs.getDouble("altitude_m"), "heading", rs.getDouble("heading_deg"), "speed", rs.getDouble("speed_mps"), "battery", rs.getDouble("battery_pct"), "voltage", rs.getDouble("voltage_v"), "tempC", rs.getDouble("compute_temp_c"), "lteDbm", rs.getObject("lte_dbm"), "source", rs.getString("record_source")), missionId);

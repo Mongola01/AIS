@@ -1,0 +1,15 @@
+23:26:56 operator: new mission
+assign: 200 {"missionId":"caec37de-fec9-4832-bc82-4c38792292d3","aircraftId":"asi-drone-001","status":"assigned"}
+23:27:07 pilot harness: takeoff
+airborne alt 16.4
+mode=TAKEOFF armed=True in_air=True alt=19.0
+23:27:29 operator: abort
+    command: 200 {"missionId":"caec37de-fec9-4832-bc82-4c38792292d3","aircraftId":"asi-drone-001","type":"abort","id":"c430d1ec-af7b-4897-9677-2f944a4a1320","status":"queued","priority":10}
+23:27:37 backend commands now:
+    abort|acknowledged|
+mode=RETURN_TO_LAUNCH armed=True in_air=True alt=7.6
+23:27:41 mission status: aborted
+mode=HOLD armed=False in_air=False alt=0.5
+23:28:01 agent C exit=0
+abort|acknowledged|
+1

@@ -1,0 +1,318 @@
+{
+  "uri": "udpin://0.0.0.0:14540",
+  "agent_system_id": 1,
+  "agent_component_id": 195,
+  "mavsdk_version": "v4.3.0",
+  "connected": true,
+  "time_to_autopilot_s": 0.81,
+  "px4_system_id": 1,
+  "px4_component_ids": [
+    1
+  ],
+  "set_rate_results": {
+    "position": "ok (5.0 Hz)",
+    "attitude_euler": "ok (10.0 Hz)",
+    "velocity_ned": "ok (5.0 Hz)",
+    "gps_info": "ok (1.0 Hz)",
+    "battery": "ok (1.0 Hz)"
+  },
+  "streams": {
+    "position": {
+      "messages": 74,
+      "observed_rate_hz": 4.95,
+      "first_sample": {
+        "latitude_deg": 47.3977429,
+        "longitude_deg": 8.5455936,
+        "absolute_altitude_m": 489.4110107421875,
+        "relative_altitude_m": 0.02800000086426735
+      },
+      "last_sample": {
+        "latitude_deg": 47.3977429,
+        "longitude_deg": 8.545594099999999,
+        "absolute_altitude_m": 489.36602783203125,
+        "relative_altitude_m": -0.017000000923871994
+      },
+      "nonfinite_fields": []
+    },
+    "home": {
+      "messages": 7,
+      "observed_rate_hz": 0.5,
+      "first_sample": {
+        "timestamp_us": 3612000,
+        "latitude_deg": 47.397743399999996,
+        "longitude_deg": 8.5455942,
+        "absolute_altitude_m": 489.3830261230469,
+        "relative_altitude_m": 0.0,
+        "local_north_m": 0.07794633507728577,
+        "local_east_m": -0.08261705935001373,
+        "local_down_m": 0.040374755859375,
+        "q": {
+          "w": 0.9998273253440857,
+          "x": 0.0,
+          "y": 0.0,
+          "z": -0.01858222484588623,
+          "timestamp_us": 0
+        },
+        "approach_north_m": 0.0,
+        "approach_east_m": 0.0,
+        "approach_down_m": 0.0
+      },
+      "last_sample": {
+        "timestamp_us": 3612000,
+        "latitude_deg": 47.397743399999996,
+        "longitude_deg": 8.5455942,
+        "absolute_altitude_m": 489.3830261230469,
+        "relative_altitude_m": 0.0,
+        "local_north_m": 0.07794633507728577,
+        "local_east_m": -0.08261705935001373,
+        "local_down_m": 0.040374755859375,
+        "q": {
+          "w": 0.9998273253440857,
+          "x": 0.0,
+          "y": 0.0,
+          "z": -0.01858222484588623,
+          "timestamp_us": 0
+        },
+        "approach_north_m": 0.0,
+        "approach_east_m": 0.0,
+        "approach_down_m": 0.0
+      },
+      "nonfinite_fields": []
+    },
+    "heading": {
+      "messages": 74,
+      "observed_rate_hz": 4.95,
+      "first_sample": {
+        "heading_deg": 358.28000000000003
+      },
+      "last_sample": {
+        "heading_deg": 357.73
+      },
+      "nonfinite_fields": []
+    },
+    "altitude": {
+      "messages": 149,
+      "observed_rate_hz": 9.91,
+      "first_sample": {
+        "altitude_monotonic_m": 489.83526611328125,
+        "altitude_amsl_m": 489.4158020019531,
+        "altitude_local_m": -0.007598876953125,
+        "altitude_relative_m": 0.03277587890625,
+        "altitude_terrain_m": -0.105377197265625,
+        "bottom_clearance_m": 0.0977783203125,
+        "timestamp_us": 14252000
+      },
+      "last_sample": {
+        "altitude_monotonic_m": 489.70849609375,
+        "altitude_amsl_m": 489.3633728027344,
+        "altitude_local_m": -0.060028076171875,
+        "altitude_relative_m": -0.0196533203125,
+        "altitude_terrain_m": -0.1571044921875,
+        "bottom_clearance_m": 0.097076416015625,
+        "timestamp_us": 29052000
+      },
+      "nonfinite_fields": []
+    },
+    "attitude_euler": {
+      "messages": 148,
+      "observed_rate_hz": 9.91,
+      "first_sample": {
+        "roll_deg": 0.06269093602895737,
+        "pitch_deg": 0.0765671655535698,
+        "yaw_deg": -1.7292277812957764,
+        "timestamp_us": 14264000
+      },
+      "last_sample": {
+        "roll_deg": -0.06340964883565903,
+        "pitch_deg": 0.04296887665987015,
+        "yaw_deg": -2.25740385055542,
+        "timestamp_us": 28964000
+      },
+      "nonfinite_fields": []
+    },
+    "velocity_ned": {
+      "messages": 74,
+      "observed_rate_hz": 4.95,
+      "first_sample": {
+        "north_m_s": -0.019999999552965164,
+        "east_m_s": 0.0,
+        "down_m_s": 0.009999999776482582
+      },
+      "last_sample": {
+        "north_m_s": -0.029999999329447746,
+        "east_m_s": 0.009999999776482582,
+        "down_m_s": 0.019999999552965164
+      },
+      "nonfinite_fields": []
+    },
+    "gps_info": {
+      "messages": 14,
+      "observed_rate_hz": 0.99,
+      "first_sample": {
+        "num_satellites": 10,
+        "fix_type": "FIX_3D"
+      },
+      "last_sample": {
+        "num_satellites": 10,
+        "fix_type": "FIX_3D"
+      },
+      "nonfinite_fields": []
+    },
+    "raw_gps": {
+      "messages": 14,
+      "observed_rate_hz": 0.99,
+      "first_sample": {
+        "timestamp_us": 15136000,
+        "latitude_deg": 47.3977447,
+        "longitude_deg": 8.545595,
+        "absolute_altitude_m": 489.28302001953125,
+        "hdop": 0.699999988079071,
+        "vdop": 1.100000023841858,
+        "velocity_m_s": 0.07999999821186066,
+        "cog_deg": 252.5800018310547,
+        "altitude_ellipsoid_m": 489.28302001953125,
+        "horizontal_uncertainty_m": 0.9000000357627869,
+        "vertical_uncertainty_m": 1.78000009059906,
+        "velocity_uncertainty_m_s": 0.4000000059604645,
+        "heading_uncertainty_deg": 0.0,
+        "yaw_deg": 0.0
+      },
+      "last_sample": {
+        "timestamp_us": 28136000,
+        "latitude_deg": 47.397744499999995,
+        "longitude_deg": 8.545595,
+        "absolute_altitude_m": 490.29901123046875,
+        "hdop": 0.699999988079071,
+        "vdop": 1.100000023841858,
+        "velocity_m_s": 0.019999999552965164,
+        "cog_deg": 330.72998046875,
+        "altitude_ellipsoid_m": 490.29901123046875,
+        "horizontal_uncertainty_m": 0.9000000357627869,
+        "vertical_uncertainty_m": 1.78000009059906,
+        "velocity_uncertainty_m_s": 0.4000000059604645,
+        "heading_uncertainty_deg": 0.0,
+        "yaw_deg": 0.0
+      },
+      "nonfinite_fields": []
+    },
+    "battery": {
+      "messages": 18,
+      "observed_rate_hz": 1.22,
+      "first_sample": {
+        "id": 0,
+        "temperature_degc": "NaN",
+        "voltage_v": 16.200000762939453,
+        "current_battery_a": "NaN",
+        "capacity_consumed_ah": "NaN",
+        "remaining_percent": 100.0,
+        "time_remaining_s": "NaN",
+        "battery_function": "UNKNOWN"
+      },
+      "last_sample": {
+        "id": 0,
+        "temperature_degc": "NaN",
+        "voltage_v": 16.200000762939453,
+        "current_battery_a": -1.0,
+        "capacity_consumed_ah": 0.0,
+        "remaining_percent": 100.0,
+        "time_remaining_s": "NaN",
+        "battery_function": "ALL"
+      },
+      "nonfinite_fields": [
+        "capacity_consumed_ah",
+        "current_battery_a",
+        "temperature_degc",
+        "time_remaining_s"
+      ]
+    },
+    "armed": {
+      "messages": 14,
+      "observed_rate_hz": 0.99,
+      "first_sample": false,
+      "last_sample": false,
+      "nonfinite_fields": []
+    },
+    "in_air": {
+      "messages": 74,
+      "observed_rate_hz": 4.95,
+      "first_sample": false,
+      "last_sample": false,
+      "nonfinite_fields": []
+    },
+    "landed_state": {
+      "messages": 74,
+      "observed_rate_hz": 4.95,
+      "first_sample": "ON_GROUND",
+      "last_sample": "ON_GROUND",
+      "nonfinite_fields": []
+    },
+    "flight_mode": {
+      "messages": 14,
+      "observed_rate_hz": 0.99,
+      "first_sample": "HOLD",
+      "last_sample": "HOLD",
+      "nonfinite_fields": []
+    },
+    "health": {
+      "messages": 14,
+      "observed_rate_hz": 0.99,
+      "first_sample": {
+        "is_gyrometer_calibration_ok": true,
+        "is_accelerometer_calibration_ok": true,
+        "is_magnetometer_calibration_ok": true,
+        "is_local_position_ok": true,
+        "is_global_position_ok": true,
+        "is_home_position_ok": true,
+        "is_armable": true
+      },
+      "last_sample": {
+        "is_gyrometer_calibration_ok": true,
+        "is_accelerometer_calibration_ok": true,
+        "is_magnetometer_calibration_ok": true,
+        "is_local_position_ok": true,
+        "is_global_position_ok": true,
+        "is_home_position_ok": true,
+        "is_armable": true
+      },
+      "nonfinite_fields": []
+    },
+    "health_all_ok": {
+      "messages": 88,
+      "observed_rate_hz": 5.91,
+      "first_sample": true,
+      "last_sample": true,
+      "nonfinite_fields": []
+    },
+    "status_text": {
+      "messages": 0,
+      "observed_rate_hz": null,
+      "first_sample": null,
+      "last_sample": null,
+      "nonfinite_fields": []
+    },
+    "rc_status": {
+      "messages": 74,
+      "observed_rate_hz": 4.95,
+      "first_sample": {
+        "was_available_once": false,
+        "is_available": false,
+        "signal_strength_percent": "NaN"
+      },
+      "last_sample": {
+        "was_available_once": false,
+        "is_available": false,
+        "signal_strength_percent": "NaN"
+      },
+      "nonfinite_fields": [
+        "signal_strength_percent"
+      ]
+    },
+    "unix_epoch_time": {
+      "messages": 14,
+      "observed_rate_hz": 0.99,
+      "first_sample": 1796191306824366,
+      "last_sample": 1796191319944200,
+      "nonfinite_fields": []
+    }
+  }
+}

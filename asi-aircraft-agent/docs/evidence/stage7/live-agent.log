@@ -1,0 +1,256 @@
+2026-12-04T23:53:58.645425Z [info     ] config.loaded                  aircraft_id=asi-drone-001 environment=simulation
+2026-12-04T23:53:58.869080Z [info     ] storage.opened                 aircraft_id=asi-drone-001 created=True integrity=ok path=/tmp/claude-1000/s/106041259161/scratchpad/stage7-agent.sqlite3 quarantined_to=None schema_from=0 schema_to=2
+2026-12-04T23:53:58.970627Z [info     ] agent.starting                 aircraft_id=asi-drone-001 environment=simulation mode=read-only source=mavsdk uri=udpin://0.0.0.0:14540
+2026-12-04T23:53:58.971426Z [info     ] backend.enabled                aircraft_id=asi-drone-001 base_url=http://127.0.0.1:8080 command_execution=False command_key_ids=['asi-local-a4beb6457515-cmd'] device_id=asi-drone-001 events=True mission_sync=True status=True storage=/tmp/claude-1000/s/106041259161/scratchpad/stage7-agent.sqlite3 telemetry=True trusted_key_ids=['asi-local-a4beb6457515']
+[34m[01:53:59|Info ] [0mMAVSDK version: v4.3.0 (mavsdk_impl.cpp:62)
+2026-12-04T23:53:59.141932Z [info     ] px4.connecting                 aircraft_id=asi-drone-001 component_id=195 mavsdk_version=v4.3.0 system_id=1 uri=udpin://0.0.0.0:14540
+[34m[01:53:59|Info ] [0mNew system on: 127.0.0.1:14580 (system ID: 1) (udp_connection.cpp:283)
+[32m[01:53:59|Debug] [0mComponent Autopilot (component ID: 1) added. (system_impl.cpp:533)
+2026-12-04T23:53:59.160217Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/signing/keys "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:53:59.166161Z [info     ] mission.key_trusted            aircraft_id=asi-drone-001 key_id=asi-local-a4beb6457515 purpose=mission source=fetched
+2026-12-04T23:53:59.166905Z [info     ] mission.key_trusted            aircraft_id=asi-drone-001 key_id=asi-local-a4beb6457515-cmd purpose=command source=fetched
+2026-12-04T23:53:59.454254Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:53:59.460175Z [info     ] mission.verified               aircraft_id=asi-drone-001 assignment_expires_at=2026-12-05T23:46:51.606964+00:00 key_id=asi-local-a4beb6457515 mission_id=8ab35d64-6b07-4a91-b0fd-b36ca62dab42 replaced_version=None version=3 waypoints=2
+2026-12-04T23:53:59.462631Z [info     ] mission.verified               aircraft_id=asi-drone-001 assignment_expires_at=2026-12-05T23:53:57.715912+00:00 key_id=asi-local-a4beb6457515 mission_id=afe0fc3e-5d0b-4099-91ed-8e8a2f6c831c replaced_version=None version=3 waypoints=2
+[32m[01:53:59|Debug] [0mDiscovered component Autopilot (system ID: 1, component ID: 1) (system_impl.cpp:663)
+2026-12-04T23:53:59.820872Z [info     ] px4.autopilot_found            aircraft_id=asi-drone-001 system_id=1
+2026-12-04T23:54:00.366941Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:54:00.366616+00:00 from_state=connecting reason=sdk_connected subject=link to_state=connected transition_id=dd65f0d8-5741-4bc2-aa41-620ff793f365
+2026-12-04T23:54:02.049334Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:02.143532Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:02.834688Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:04.530943Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:06.069241Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:06.914699Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:09.495082Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:09.601849Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:09.757186Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:12.013976Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:12.725934Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:14.384656Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:15.943899Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:16.946066Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:17.254440Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:19.316568Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:19.444881Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:21.810009Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:22.624067Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:24.279755Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:24.781015Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:25.832183Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:26.671904Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:29.150008Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:29.183121Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:31.650442Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:32.361436Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:32.494321Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:34.011551Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:35.903999Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:35.914755Z [info     ] command.received               aircraft_id=asi-drone-001 command_id=53a6b61e-2a5a-4c51-b428-819ddf4bd9c5 mission_id=afe0fc3e-5d0b-4099-91ed-8e8a2f6c831c type=rtl
+2026-12-04T23:54:35.917958Z [warning  ] command.rejected               aircraft_id=asi-drone-001 command_id=53a6b61e-2a5a-4c51-b428-819ddf4bd9c5 detail=None mission_id=afe0fc3e-5d0b-4099-91ed-8e8a2f6c831c reason=execution_disabled type=rtl
+2026-12-04T23:54:36.278397Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/ack "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:36.280720Z [info     ] command.acks_sent              acknowledged=0 aircraft_id=asi-drone-001 rejected=1
+2026-12-04T23:54:36.458819Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:38.820634Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:39.263581Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:39.775394Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:41.173046Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:42.466557Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:43.659949Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:45.961547Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:46.145528Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+[34m[01:54:46|Info ] [0mHeartbeats from system 1 timed out (system_impl.cpp:438)
+2026-12-04T23:54:46.912830Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:47.991870Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:54:47.991479+00:00 from_state=connected reason=sdk_disconnected subject=link to_state=disconnected transition_id=41b379a7-30fb-4d0f-a860-df591375860c
+2026-12-04T23:54:48.449535Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:49.111522Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:54:49.225106Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:52.435540Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+[34m[01:54:54|Info ] [0mRemoving inactive remote: 127.0.0.1:14580 (udp_connection.cpp:199)
+[31m[01:54:54|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+[31m[01:54:55|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+2026-12-04T23:54:55.661633Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+[31m[01:54:56|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+2026-12-04T23:54:56.402904Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+[31m[01:54:57|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+[31m[01:54:58|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+2026-12-04T23:54:58.873488Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:54:59.044566Z [info     ] backend.summary                aircraft_id=asi-drone-001 commands={'received': 1, 'duplicates': 0, 'succeeded': 0, 'failed': 0, 'rejected': 1, 'expired': 0, 'dropped_queue_full': 0, 'acks_sent': 1, 'execution_enabled': False} events={'accepted': 2, 'duplicate': 0, 'rejected': 0} http={'requests': 50, 'ok': 50, 'auth_failures': 0, 'rate_limited': 0, 'transient': 0, 'clock_corrections': 0} mapping={'records': 45, 'skipped_no_position': 3, 'skipped_no_altitude': 0, 'out_of_range_nulled': {}} missions_held=['8ab35d64-6b07-4a91-b0fd-b36ca62dab42', 'afe0fc3e-5d0b-4099-91ed-8e8a2f6c831c'] staging={'staged': 47, 'persisted': 47, 'duplicates': 0, 'refused': 0, 'evicted': 0, 'dropped_staging_full': 0, 'storage_errors': 0, 'in_memory': 0} status={'sent': 9, 'failed': 0} storage={'outbox': {'command_ack': {'delivered': 1}}, 'losses': {}, 'db_bytes': 61440} telemetry={'accepted': 45, 'duplicate': 0, 'rejected': 0, 'reject_reasons': {}}
+[31m[01:54:59|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+[31m[01:55:00|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+[31m[01:55:01|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+[31m[01:55:02|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+2026-12-04T23:55:02.161601Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+[31m[01:55:03|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+2026-12-04T23:55:04.033346Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+[31m[01:55:04|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+[31m[01:55:05|Error] [0mSending message failed (mavsdk_impl.cpp:1249)
+2026-12-04T23:55:05.363648Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+[34m[01:55:05|Info ] [0mNew system on: 127.0.0.1:14580 (system ID: 1) (udp_connection.cpp:283)
+[32m[01:55:06|Debug] [0mDiscovered component Autopilot (system ID: 1, component ID: 1) (system_impl.cpp:663)
+2026-12-04T23:55:06.540390Z [info     ] event                          aircraft_id=asi-drone-001 code=source.resubscribe detail='link restored: re-subscribing telemetry streams' event_id=c74ba09d-2d1e-447d-a5a2-ac9b8d485205
+2026-12-04T23:55:07.047504Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:55:07.047210+00:00 from_state=disconnected reason=sdk_connected subject=link to_state=connected transition_id=c3d609f8-07ce-4d16-80e9-ce947a994ff7
+2026-12-04T23:55:08.086938Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:08.147104Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:55:08.146413+00:00 from_state=ok reason=None subject=health to_state=degraded transition_id=3c1feef6-e2b1-4310-97f5-3cf912377fc3
+2026-12-04T23:55:08.626766Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:55:08.859020Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:11.155860Z [info     ] state.transition               aircraft_id=asi-drone-001 at=2026-12-04T23:55:11.154903+00:00 from_state=degraded reason=None subject=health to_state=ok transition_id=057a1997-71a0-42a3-80ad-da2484b3f37d
+2026-12-04T23:55:11.250514Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:11.845495Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:55:13.619897Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:15.205848Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:55:15.528786Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:16.055224Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:18.490035Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:18.567985Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:55:20.844735Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:21.844439Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:55:22.836498Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:23.175127Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:25.050196Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:55:25.489583Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:27.794996Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:28.257019Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:55:30.337477Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:30.493967Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:31.526910Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:55:32.716134Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:55:34.539447Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.62 status=None
+2026-12-04T23:55:34.726157Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=0.53 status=None
+2026-12-04T23:55:35.170393Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=1.09 status=None
+2026-12-04T23:55:35.262069Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=1.85 status=None
+2026-12-04T23:55:36.265402Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.05 status=None
+2026-12-04T23:55:36.324051Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' status=None
+2026-12-04T23:55:37.004990Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.13 status=None
+2026-12-04T23:55:37.120067Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=1.41 status=None
+2026-12-04T23:55:37.141669Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.91 status=None
+2026-12-04T23:55:38.062524Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.03 status=None
+2026-12-04T23:55:38.104485Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' status=None
+2026-12-04T23:55:38.105387Z [info     ] status.send_failed             aircraft_id=asi-drone-001 error=TransientError reason='connect failed: ConnectError'
+2026-12-04T23:55:38.536321Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' status=None
+2026-12-04T23:55:38.538592Z [info     ] publisher.batch_deferred       aircraft_id=asi-drone-001 batch=2 failures_in_a_row=1 reason='connect failed: ConnectError' retry_in_s=1.01
+2026-12-04T23:55:39.331624Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.16 status=None
+2026-12-04T23:55:39.497252Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.57 status=None
+2026-12-04T23:55:39.562202Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=0.38 status=None
+2026-12-04T23:55:39.949632Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=1.6 status=None
+2026-12-04T23:55:40.076331Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.02 status=None
+2026-12-04T23:55:40.099613Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' status=None
+2026-12-04T23:55:41.553263Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=2.91 status=None
+2026-12-04T23:55:43.112757Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.54 status=None
+2026-12-04T23:55:43.661116Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=1.24 status=None
+2026-12-04T23:55:44.466133Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' status=None
+2026-12-04T23:55:44.468612Z [info     ] publisher.batch_deferred       aircraft_id=asi-drone-001 batch=7 failures_in_a_row=2 reason='connect failed: ConnectError' retry_in_s=3.02
+2026-12-04T23:55:44.613489Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.07 status=None
+2026-12-04T23:55:44.688273Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=1.92 status=None
+2026-12-04T23:55:44.910994Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.78 status=None
+2026-12-04T23:55:45.693990Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' status=None
+2026-12-04T23:55:46.615552Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=2.48 status=None
+2026-12-04T23:55:47.504284Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=0.06 status=None
+2026-12-04T23:55:47.567470Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=1.32 status=None
+2026-12-04T23:55:48.702303Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.09 status=None
+2026-12-04T23:55:48.803720Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=1.26 status=None
+2026-12-04T23:55:48.897805Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=0.24 status=None
+2026-12-04T23:55:49.098270Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' status=None
+2026-12-04T23:55:49.099465Z [info     ] status.send_failed             aircraft_id=asi-drone-001 error=TransientError reason='connect failed: ConnectError'
+2026-12-04T23:55:49.146097Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' status=None
+2026-12-04T23:55:49.148626Z [info     ] publisher.batch_deferred       aircraft_id=asi-drone-001 batch=15 failures_in_a_row=3 reason='connect failed: ConnectError' retry_in_s=4.24
+2026-12-04T23:55:50.072312Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=3.93 status=None
+2026-12-04T23:55:53.404656Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=0.19 status=None
+2026-12-04T23:55:53.599611Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=1.89 status=None
+2026-12-04T23:55:54.014317Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' status=None
+2026-12-04T23:55:55.502018Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=1.2 status=None
+2026-12-04T23:55:55.608744Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.71 status=None
+2026-12-04T23:55:56.330954Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=1.71 status=None
+2026-12-04T23:55:56.705347Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' status=None
+2026-12-04T23:55:56.708329Z [info     ] publisher.batch_deferred       aircraft_id=asi-drone-001 batch=21 failures_in_a_row=4 reason='connect failed: ConnectError' retry_in_s=15.8
+2026-12-04T23:55:57.022583Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.85 status=None
+2026-12-04T23:55:57.882187Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.0 status=None
+2026-12-04T23:55:57.892436Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=3.16 status=None
+2026-12-04T23:55:58.053753Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.76 status=None
+2026-12-04T23:55:58.824262Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' status=None
+2026-12-04T23:55:58.824987Z [info     ] status.send_failed             aircraft_id=asi-drone-001 error=TransientError reason='connect failed: ConnectError'
+2026-12-04T23:55:59.047792Z [info     ] backend.summary                aircraft_id=asi-drone-001 commands={'received': 1, 'duplicates': 0, 'succeeded': 0, 'failed': 0, 'rejected': 1, 'expired': 0, 'dropped_queue_full': 0, 'acks_sent': 1, 'execution_enabled': False} events={'accepted': 5, 'duplicate': 0, 'rejected': 0} http={'requests': 123, 'ok': 76, 'auth_failures': 0, 'rate_limited': 0, 'transient': 11, 'clock_corrections': 0} mapping={'records': 95, 'skipped_no_position': 6, 'skipped_no_altitude': 0, 'out_of_range_nulled': {}} missions_held=['8ab35d64-6b07-4a91-b0fd-b36ca62dab42', 'afe0fc3e-5d0b-4099-91ed-8e8a2f6c831c'] staging={'staged': 100, 'persisted': 100, 'duplicates': 0, 'refused': 0, 'evicted': 0, 'dropped_staging_full': 0, 'storage_errors': 0, 'in_memory': 0} status={'sent': 14, 'failed': 3} storage={'outbox': {'command_ack': {'delivered': 1}, 'telemetry': {'pending': 26}}, 'losses': {}, 'db_bytes': 77824} telemetry={'accepted': 69, 'duplicate': 0, 'rejected': 0, 'reject_reasons': {}}
+2026-12-04T23:56:01.061063Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:04.068084Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.92 status=None
+2026-12-04T23:56:04.992570Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=1.11 status=None
+2026-12-04T23:56:05.333101Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.39 status=None
+2026-12-04T23:56:05.733107Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=1.67 status=None
+2026-12-04T23:56:06.110653Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.5 status=None
+2026-12-04T23:56:06.616947Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:07.407594Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=1.42 status=None
+2026-12-04T23:56:08.844982Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:08.848504Z [info     ] status.send_failed             aircraft_id=asi-drone-001 error=TransientError reason='connect failed: ConnectError'
+2026-12-04T23:56:09.648783Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.51 status=None
+2026-12-04T23:56:10.167425Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.64 status=None
+2026-12-04T23:56:10.820086Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=3.54 status=None
+2026-12-04T23:56:12.522133Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=0.31 status=None
+2026-12-04T23:56:12.841583Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=1.67 status=None
+2026-12-04T23:56:14.373656Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:14.528951Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=2.57 status=None
+2026-12-04T23:56:15.361996Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.84 status=None
+2026-12-04T23:56:16.223828Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=1.15 status=None
+2026-12-04T23:56:17.122708Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:17.140540Z [info     ] publisher.batch_deferred       aircraft_id=asi-drone-001 batch=40 failures_in_a_row=5 reason='connect failed: ConnectError' retry_in_s=26.1
+2026-12-04T23:56:17.398971Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.23 status=None
+2026-12-04T23:56:17.403462Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.03 status=None
+2026-12-04T23:56:17.441303Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=1.85 status=None
+2026-12-04T23:56:17.643811Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:17.644363Z [info     ] status.send_failed             aircraft_id=asi-drone-001 error=TransientError reason='connect failed: ConnectError'
+2026-12-04T23:56:19.308401Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=2.72 status=None
+2026-12-04T23:56:22.039055Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:24.162348Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.16 status=None
+2026-12-04T23:56:24.347546Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.58 status=None
+2026-12-04T23:56:24.941588Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=3.37 status=None
+2026-12-04T23:56:25.050949Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.11 status=None
+2026-12-04T23:56:25.177404Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=1.69 status=None
+2026-12-04T23:56:26.875238Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=2.7 status=None
+2026-12-04T23:56:28.321519Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:28.322751Z [info     ] status.send_failed             aircraft_id=asi-drone-001 error=TransientError reason='connect failed: ConnectError'
+2026-12-04T23:56:29.581457Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:32.589162Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.78 status=None
+2026-12-04T23:56:33.374982Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=1.11 status=None
+2026-12-04T23:56:34.489912Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=3.28 status=None
+2026-12-04T23:56:34.832861Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.81 status=None
+2026-12-04T23:56:35.652098Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=1.99 status=None
+2026-12-04T23:56:37.686612Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=1.71 status=None
+2026-12-04T23:56:37.789124Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:39.408730Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:39.409296Z [info     ] status.send_failed             aircraft_id=asi-drone-001 error=TransientError reason='connect failed: ConnectError'
+2026-12-04T23:56:40.796306Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.33 status=None
+2026-12-04T23:56:41.131659Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.75 status=None
+2026-12-04T23:56:41.895037Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=2.13 status=None
+2026-12-04T23:56:43.257454Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=0.39 status=None
+2026-12-04T23:56:43.656239Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=0.41 status=None
+2026-12-04T23:56:44.034042Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:44.073705Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=3 method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' retry_in_s=0.73 status=None
+2026-12-04T23:56:44.806909Z [warning  ] backend.request_failed         aircraft_id=asi-drone-001 attempt=4 code=connect_failed error=TransientError method=POST op=telemetry_ingest path=/api/v1/telemetry/ingest reason='connect failed: ConnectError' status=None
+2026-12-04T23:56:44.809355Z [info     ] publisher.batch_deferred       aircraft_id=asi-drone-001 batch=70 failures_in_a_row=6 reason='connect failed: ConnectError' retry_in_s=51.13
+2026-12-04T23:56:45.920889Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=0.81 status=None
+2026-12-04T23:56:46.743636Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=POST op=aircraft_status path=/api/v1/drone/status reason='connect failed: ConnectError' retry_in_s=1.19 status=None
+2026-12-04T23:56:47.045230Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=1 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=0.51 status=None
+2026-12-04T23:56:47.567632Z [info     ] backend.retry                  aircraft_id=asi-drone-001 attempt=2 method=GET op=mission_sync path=/api/v1/missions/sync reason='connect failed: ConnectError' retry_in_s=1.72 status=None
+2026-12-04T23:56:49.566018Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:56:49.773670Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:56:53.132071Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:56:56.478869Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:56:57.060160Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:56:59.050467Z [info     ] backend.summary                aircraft_id=asi-drone-001 commands={'received': 1, 'duplicates': 0, 'succeeded': 0, 'failed': 0, 'rejected': 1, 'expired': 0, 'dropped_queue_full': 0, 'acks_sent': 1, 'execution_enabled': False} events={'accepted': 5, 'duplicate': 0, 'rejected': 0} http={'requests': 181, 'ok': 81, 'auth_failures': 0, 'rate_limited': 0, 'transient': 24, 'clock_corrections': 0} mapping={'records': 155, 'skipped_no_position': 6, 'skipped_no_altitude': 0, 'out_of_range_nulled': {}} missions_held=['8ab35d64-6b07-4a91-b0fd-b36ca62dab42', 'afe0fc3e-5d0b-4099-91ed-8e8a2f6c831c'] staging={'staged': 160, 'persisted': 160, 'duplicates': 0, 'refused': 0, 'evicted': 0, 'dropped_staging_full': 0, 'storage_errors': 0, 'in_memory': 0} status={'sent': 16, 'failed': 7} storage={'outbox': {'command_ack': {'delivered': 1}, 'telemetry': {'pending': 86}}, 'losses': {}, 'db_bytes': 110592} telemetry={'accepted': 69, 'duplicate': 0, 'rejected': 0, 'reject_reasons': {}}
+2026-12-04T23:56:59.678243Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:57:02.970868Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:57:04.477263Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:57:06.208412Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:57:09.444491Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:57:11.822295Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:57:12.687640Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:57:15.908497Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:57:19.208106Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:57:19.293737Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:57:22.559950Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:57:25.778776Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:57:26.580543Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:57:29.048353Z [info     ] HTTP Request: GET http://127.0.0.1:8080/api/v1/missions/sync "HTTP/1.1 304 " aircraft_id=asi-drone-001
+2026-12-04T23:57:29.824237Z [info     ] agent.stopping                 aircraft_id=asi-drone-001
+2026-12-04T23:57:30.593443Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/drone/status "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:57:31.535449Z [info     ] HTTP Request: POST http://127.0.0.1:8080/api/v1/telemetry/ingest "HTTP/1.1 200 " aircraft_id=asi-drone-001
+2026-12-04T23:57:31.542201Z [warning  ] backend.undelivered_retained   aircraft_id=asi-drone-001 not_persisted=0 note='stored records are delivered after the next start' stored={'command_ack': 0, 'telemetry': 17}
+2026-12-04T23:57:31.542737Z [info     ] backend.summary                aircraft_id=asi-drone-001 commands={'received': 1, 'duplicates': 0, 'succeeded': 0, 'failed': 0, 'rejected': 1, 'expired': 0, 'dropped_queue_full': 0, 'acks_sent': 1, 'execution_enabled': False} events={'accepted': 5, 'duplicate': 0, 'rejected': 0} http={'requests': 197, 'ok': 97, 'auth_failures': 0, 'rate_limited': 0, 'transient': 24, 'clock_corrections': 0} mapping={'records': 186, 'skipped_no_position': 6, 'skipped_no_altitude': 0, 'out_of_range_nulled': {}} missions_held=['8ab35d64-6b07-4a91-b0fd-b36ca62dab42', 'afe0fc3e-5d0b-4099-91ed-8e8a2f6c831c'] staging={'staged': 191, 'persisted': 191, 'duplicates': 0, 'refused': 0, 'evicted': 0, 'dropped_staging_full': 0, 'storage_errors': 0, 'in_memory': 0} status={'sent': 21, 'failed': 7} storage={'outbox': {'command_ack': {'delivered': 1}, 'telemetry': {'pending': 17}}, 'losses': {}, 'db_bytes': 69632} telemetry={'accepted': 169, 'duplicate': 0, 'rejected': 0, 'reject_reasons': {}}
+2026-12-04T23:57:31.548197Z [info     ] agent.stopped                  aircraft_id=asi-drone-001

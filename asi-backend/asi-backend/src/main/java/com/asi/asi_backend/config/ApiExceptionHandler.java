@@ -25,7 +25,9 @@ public class ApiExceptionHandler {
 
 	@ExceptionHandler(ResponseStatusException.class)
 	ResponseEntity<Map<String, String>> expectedFailure(ResponseStatusException exception) {
-		return ResponseEntity.status(exception.getStatusCode()).body(Map.of("error", "request_rejected"));
+		// Every 400 is an invalid request (DEVICE_API.md), whether raised by binding or by an explicit check.
+		String code = exception.getStatusCode().value() == 400 ? "invalid_request" : "request_rejected";
+		return ResponseEntity.status(exception.getStatusCode()).body(Map.of("error", code));
 	}
 
 	@ExceptionHandler(Exception.class)

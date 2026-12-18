@@ -1,0 +1,16 @@
+# ./mvnw test (JDK 21.0.12)
+name="com.asi.asi_backend.api.AircraftControllerTests" time="6.132" tests="2" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.api.ApiSecurityTests" time="14.382" tests="5" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.api.AuthControllerTests" time="3.262" tests="2" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.AsiBackendApplicationTests" time="0.191" tests="2" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.dronesync.AircraftIntegrationContractTests" time="3.978" tests="7" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.dronesync.DeviceAuthenticationFilterTests" time="0.035" tests="1" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.dronesync.DroneSyncContractTests" time="0.12" tests="2" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.geocoding.NominatimGeocodingProviderTests" time="1.302" tests="3" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.identity.AuthenticationServiceTests" time="23.475" tests="2" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.identity.TotpVerifierTests" time="0.03" tests="2" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.mission.MissionOwnershipTests" time="7.694" tests="3" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.realtime.StreamTicketServiceTests" time="0.108" tests="3" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.signing.MissionSigningServiceTests" time="0.108" tests="1" errors="0" skipped="0" failures="0"
+name="com.asi.asi_backend.telemetry.TelemetryIngestControllerTests" time="0.358" tests="1" errors="0" skipped="0" failures="0"
+TOTAL: 36 tests, 0 failures, 0 errors — BUILD SUCCESS

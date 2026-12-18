@@ -1,0 +1,29 @@
+PASS  commander login — role mission_commander
+PASS  analyst login — role spectrum_analyst
+PASS  GET /health (public)
+PASS  GET /health/ready
+PASS  GET /signing/keys (public, no private key)
+PASS  commander GET /missions — 17 missions, createdAt present: true, all ownedByMe: true
+PASS  analyst GET /missions (read-only, all operators) — 17 missions
+PASS  GET /missions/{id}
+PASS  analyst GET /missions/{id}
+PASS  GET /aircraft (commander)
+PASS  GET /aircraft (analyst sees fleet) — 2 aircraft
+PASS  GET /devices — asi-drone-001:stale, asi-drone-002:unknown
+PASS  analyst GET /telemetry/missions/{id} — 0 records
+PASS  analyst GET /telemetry/missions/{id}/rf — 0 records
+PASS  analyst GET /telemetry/missions/{id}/camera — 0 records
+PASS  analyst GET /telemetry/missions/{id}/events — 1 records
+PASS  analyst GET /commands?missionId
+PASS  analyst GET /reports/{id}
+PASS  analyst POST /stream/ticket
+PASS  GET /geofences
+PASS  GET /places/search
+PASS  commander GET /audit-events — 5 events, newest authentication.login
+PASS  analyst GET /audit-events denied
+PASS  analyst cannot cancel (write stays owner/approver-only)
+PASS  analyst cannot queue commands
+SKIP  RF review against live data — no RF detections exist in the database
+PASS  unknown rf detection review → 404
+
+26/26 live API checks passed

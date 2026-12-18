@@ -8,6 +8,7 @@ import { generateSurveyGrid } from '../features/mission-planning/surveyGrid';
 import { haversine } from '../utils/geo';
 import { useAuthStore } from './authStore';
 import { useMissionStore } from './missionStore';
+import { api, type QueuedCommand } from '../services/api';
 
 export type Command = 'loiter' | 'rtl' | 'abort';
 export interface LiveNotice { kind: 'info' | 'success' | 'error'; text: string; n: number }
@@ -19,9 +20,18 @@ interface LiveState {
   sim: SimState | null; running: boolean; speedMult: number; link: 'connected' | 'lost';
   records: TelemetryRecord[]; buffer: TelemetryRecord[]; queue: TelemetryRecord[]; seq: number; duplicates: number; recoveredCount: number;
   events: MissionEvent[]; rf: RFDetection[]; cam: CameraDetection[]; notice: LiveNotice | null;
+  backendCommands: QueuedCommand[]; backendCommandBusy: boolean;
+  backendDataBusy: boolean; backendDataError: string | null;
+  backendStreamStatus: 'connecting' | 'connected' | 'reconnecting' | 'unavailable';
+  dataMode: 'demo' | 'backend';
   scripted: { dropped: boolean; restored: boolean }; hot: Record<string, number>; camFired: number; evId: number; missionLabel: string;
   start: () => void; toggleRun: () => void; setSpeed: (m: number) => void; reset: () => void;
-  tick: () => void; command: (c: Command) => void; setLink: (l: 'connected' | 'lost') => void; dismiss: () => void;
+  tick: () => void; command: (c: Command) => void; refreshBackendCommands: () => Promise<void>;
+  refreshBackendData: () => Promise<void>;
+  setBackendStreamStatus: (status: LiveState['backendStreamStatus']) => void;
+  ingestBackendEvent: (event: { missionId: string; telemetry?: TelemetryRecord[]; rfDetections?: RFDetection[]; cameraDetections?: CameraDetection[] }) => void;
+  setLink: (l: 'connected' | 'lost') => void; dismiss: () => void; clearSession: () => void;
+  useBackendMode: () => void; useDemoMode: () => void;
 }
 const role = () => useAuthStore.getState().user?.role;
 const allowed = (p: Permission) => hasPermission(role(), p);
@@ -39,6 +49,8 @@ function buildRoute(): { route: RoutePoint[]; label: string } | { error: string 
 const blank = {
   sim: null, running: false, link: 'connected' as const, records: [] as TelemetryRecord[], buffer: [] as TelemetryRecord[], queue: [] as TelemetryRecord[],
   seq: 1, duplicates: 0, recoveredCount: 0, events: [] as MissionEvent[], rf: [] as RFDetection[], cam: [] as CameraDetection[],
+  backendCommands: [] as QueuedCommand[], backendCommandBusy: false, backendDataBusy: false, backendDataError: null, backendStreamStatus: 'connecting' as const,
+  dataMode: 'demo' as const,
   scripted: { dropped: false, restored: false }, hot: {} as Record<string, number>, camFired: 0, evId: 1, notice: null,
 };
 
@@ -59,8 +71,18 @@ export const useLiveStore = create<LiveState>((set, get) => {
   };
   return {
     ...blank, speedMult: 8, missionLabel: 'No mission',
+    clearSession: () => set({ ...blank, speedMult: get().speedMult, missionLabel: 'No mission' }),
+    useBackendMode: () => {
+      if (get().dataMode === 'backend') return;
+      set({ ...blank, speedMult: get().speedMult, missionLabel: 'Backend mission', dataMode: 'backend' });
+    },
+    useDemoMode: () => {
+      if (get().dataMode === 'demo') return;
+      set({ ...blank, speedMult: get().speedMult, missionLabel: 'No mission', dataMode: 'demo' });
+    },
     start: () => {
       if (!guard('mission:execute')) return;
+      if (useMissionStore.getState().backendMissionId) return notify('error', 'A backend mission is active. Clear it before starting the separate demo simulation.');
       const cur = get().sim;
       if (cur && !isTerminal(cur.status) && cur.status !== 'idle') return notify('info', 'A simulation is already running.');
       const b = buildRoute();
@@ -73,6 +95,17 @@ export const useLiveStore = create<LiveState>((set, get) => {
     setSpeed: (m) => { if ([1, 4, 8, 16].includes(m)) set({ speedMult: m }); },
     reset: () => { if (!guard('mission:execute')) return; set({ ...blank, speedMult: get().speedMult, missionLabel: 'No mission' }); },
     dismiss: () => set({ notice: null }),
+    setBackendStreamStatus: (backendStreamStatus) => set({ backendStreamStatus }),
+    ingestBackendEvent: (event) => {
+      if (event.missionId !== useMissionStore.getState().backendMissionId || get().dataMode !== 'backend') return;
+      const current = get();
+      const records = mergeRecords(current.records, (event.telemetry ?? []).map((r) => ({ ...r, source: r.source ?? 'live' })) as TelemetryRecord[]).merged.slice(-MAX_RECORDS);
+      const mergeById = <T extends { id: string }>(existing: T[], incoming: T[]) => {
+        const ids = new Set(existing.map((item) => item.id));
+        return [...existing, ...incoming.filter((item) => !ids.has(item.id))].slice(-MAX_RECORDS);
+      };
+      set({ records, rf: mergeById(current.rf, event.rfDetections ?? []), cam: mergeById(current.cam, event.cameraDetections ?? []) });
+    },
     setLink: (l) => {
       if (!guard('mission:execute')) return;
       const s = get();
@@ -82,6 +115,22 @@ export const useLiveStore = create<LiveState>((set, get) => {
     },
     command: (c) => {
       if (!guard(c === 'abort' ? 'mission:abort' : 'mission:execute')) return;
+      const mission = useMissionStore.getState();
+      const auth = useAuthStore.getState();
+      if (mission.status === 'submitted' && mission.backendMissionId) {
+        if (!mission.assignedAircraft) return notify('error', 'Assign this submitted mission to an aircraft before queueing commands.');
+        if (!auth.accessToken) return notify('error', 'Your backend session has expired. Sign in again.');
+        if (!globalThis.crypto?.randomUUID) return notify('error', 'This browser cannot create a secure command request ID.');
+        set({ backendCommandBusy: true });
+        void api.queueCommand(mission.backendMissionId, c, globalThis.crypto.randomUUID(), auth.accessToken)
+          .then((queued) => {
+            set({ backendCommands: [queued, ...get().backendCommands].slice(0, 100) });
+            notify('success', `${c.toUpperCase()} command queued by the backend. Delivery and execution are not yet confirmed.`);
+          })
+          .catch((error: unknown) => notify('error', error instanceof Error ? error.message : 'Backend command could not be queued.'))
+          .finally(() => set({ backendCommandBusy: false }));
+        return;
+      }
       const s = get();
       if (!s.sim) return notify('error', 'No active simulation.');
       if (s.link === 'lost') return notify('error', 'Commands cannot be acknowledged while the aircraft is disconnected.');
@@ -92,9 +141,43 @@ export const useLiveStore = create<LiveState>((set, get) => {
       if (c === 'abort') { useMissionStore.getState().markOutcome('aborted'); set({ running: get().queue.length > 0 }); }
       notify('success', 'Simulated command applied. Nothing was transmitted to any aircraft.');
     },
+    refreshBackendCommands: async () => {
+      const { backendMissionId } = useMissionStore.getState();
+      const { accessToken } = useAuthStore.getState();
+      if (!backendMissionId || !accessToken) return;
+      try {
+        const backendCommands = await api.listCommands(backendMissionId, accessToken);
+        if (useMissionStore.getState().backendMissionId !== backendMissionId) return;
+        set({ backendCommands });
+      } catch (error) {
+        notify('error', error instanceof Error ? error.message : 'Could not load backend command history.');
+      }
+    },
+    refreshBackendData: async () => {
+      const { backendMissionId } = useMissionStore.getState();
+      const { accessToken } = useAuthStore.getState();
+      if (!backendMissionId || !accessToken || get().backendDataBusy) return;
+      set({ backendDataBusy: true });
+      try {
+        const [records, rf, cam, events] = await Promise.all([
+          api.telemetry(backendMissionId, accessToken),
+          api.rfDetections(backendMissionId, accessToken),
+          api.cameraDetections(backendMissionId, accessToken),
+          api.missionEvents(backendMissionId, accessToken),
+        ]);
+        if (useMissionStore.getState().backendMissionId !== backendMissionId || get().dataMode !== 'backend') return;
+        set({ records, rf, cam, events, backendDataError: null });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not load backend mission data.';
+        if (get().backendDataError !== message) notify('error', message);
+        set({ backendDataError: message });
+      } finally {
+        set({ backendDataBusy: false });
+      }
+    },
     tick: () => {
       const s = get();
-      if (!s.sim || !s.running) return;
+      if (s.dataMode === 'backend' || !s.sim || !s.running) return;
       let sim = s.sim, link = s.link;
       const wasLive = !isTerminal(sim.status) && sim.status !== 'idle';
       if (wasLive) {

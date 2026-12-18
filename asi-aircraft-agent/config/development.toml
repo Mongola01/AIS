@@ -1,0 +1,7 @@
+# Laptop development without PX4 necessarily running.
+[logging]
+level = "DEBUG"
+format = "console"
+
+[display]
+mode = "table"

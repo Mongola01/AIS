@@ -1,0 +1,154 @@
+ASI-AIHS REMAINING WORKFLOWS
+===========================
+
+Purpose
+-------
+This file lists the work still needed after the backend integration changes.
+It describes the steps and completion checks for deployment, aircraft-agent
+integration, mission signing, test coverage, scaling, and the Carto key.
+
+
+1. Deploy database migration V6
+-------------------------------
+Owner: Backend/deployment operator
+
+Workflow:
+1. Back up the production database and confirm a restore point is usable.
+2. Review V6__aircraft_integration_contract.sql against the production schema.
+3. Apply the migration with the normal Flyway deployment process.
+4. Confirm Flyway reports schema version 6 and the new tables/columns exist.
+5. Verify telemetry fields can be null and aircraft status, nonce, rate-limit,
+   event, and stream tables are available.
+
+Complete when the production schema is at V6 and the backend starts cleanly
+against it. The repository tests applied V6 to H2; they did not migrate the
+production database.
+
+
+2. Configure production TLS
+---------------------------
+Owner: Deployment/network operator
+
+Workflow:
+1. Choose TLS termination: backend TLS or a trusted reverse proxy/load balancer.
+2. Install a certificate trusted by the aircraft agent. Configure certificate
+   validation or an agreed pinning method in the agent.
+3. If TLS terminates at a proxy, restrict backend access to that proxy and
+   preserve the original client/network protections.
+4. Set the production configuration so onboard traffic cannot use plain HTTP.
+5. Make a signed device request and confirm the agent validates the server
+   certificate successfully.
+
+Complete when an onboard request succeeds over trusted HTTPS and fails if the
+server certificate is invalid. TLS remains disabled by default in application
+configuration.
+
+
+3. Update and connect the aircraft agent
+----------------------------------------
+Owner: Aircraft-agent developer
+
+Workflow:
+1. Change signed requests to include a fresh X-Device-Nonce. Sign the exact
+   canonical bytes specified in asi-backend/asi-backend/DEVICE_API.md.
+2. Synchronize the agent clock. On a 401, use X-Server-Time to diagnose skew.
+3. Send unavailable battery, voltage, temperature, heading, or speed as null;
+   do not invent sensor readings.
+4. Include altitudeReference with every telemetry point and normalize heading
+   according to the documented convention.
+5. Handle each item in the ingest response records array independently. Retry
+   transient failures, and quarantine rejected records with their reason.
+6. Send aircraft status heartbeats, mission/command acknowledgements, rejected
+   command reason codes, load failures, and operational events.
+7. Consume missionUpdates and re-fetch assigned missions after local state loss.
+8. Verify mission signatures using GET /api/v1/signing/keys. Reject unknown
+   key IDs and missions older than the locally agreed freshness limit.
+9. Connect the updated agent to a staging backend and run simulator and link-loss
+   scenarios before field use.
+
+Complete when the agent can sync, verify, load, report status, ingest mixed
+valid/invalid batches, and acknowledge or reject commands without fabricated
+telemetry. The current frontend is a simulator and is not an aircraft client.
+
+
+4. Set mission-signing key lifecycle policy
+-------------------------------------------
+Owner: Backend/security and aircraft-agent owners
+
+Workflow:
+1. Agree the maximum age of a mission manifest and what the agent does when it
+   is too old or has an unknown key ID.
+2. Define key overlap during rotation, key revocation, and recovery if the
+   active signing key is compromised.
+3. Provision the Ed25519 public key to aircraft using the signing keys endpoint
+   or an independently authenticated out-of-band channel.
+4. Provision the corresponding private key only to the backend secret store.
+5. Test rotation with old and new manifests before changing the production key.
+
+Complete when the written policy is implemented by both agent and backend and
+an expired/unknown-key mission is visibly rejected. The endpoint currently
+serves the configured public key; backend manifest-age enforcement and a
+multi-key revocation lifecycle are not implemented.
+
+
+5. Finish device API integration tests
+--------------------------------------
+Owner: Backend team
+
+Workflow:
+1. Add HTTP-level ingest tests for assignment ownership, nullable fields,
+   duplicates, mixed valid/rejected records, and future timestamps.
+2. Add acknowledgement tests for accepted/rejected commands, reason codes,
+   mission load failure, wrong-aircraft IDs, and mission state transitions.
+3. Add sync tests for ETag/304, redelivery, expiry, mission reload, cancellation,
+   and version updates.
+4. Add a transaction test proving WebSocket events publish only after commit.
+5. Publish a fixed signed-request test vector for reuse by the aircraft agent.
+6. Run tests against PostgreSQL as well as H2 to cover production SQL behavior.
+
+Complete when these cases pass in CI and the test vector is used by both backend
+and agent tests. The current backend suite passes 29 tests, but does not cover
+all these integration cases.
+
+
+6. Verify multi-instance operation and move remaining local state
+----------------------------------------------------------------
+Owner: Backend/platform team
+
+Workflow:
+1. Run two backend instances against the same PostgreSQL database.
+2. Confirm device nonce/rate-limit state, stream tickets, and event relay work
+   when requests and WebSocket connections land on different instances.
+3. Move or share the geocoding cache and login rate-limit state if consistent
+   cross-instance behavior is required.
+4. Confirm cleanup jobs and database retention for nonce, rate-limit, ticket,
+   authentication-event, and stream-event records.
+5. Define database outage behavior for device authentication and stream relay.
+
+Complete when a staging test demonstrates the intended behavior across both
+instances and database growth is bounded. Geocoding and login rate-limit caches
+remain process-local; multi-instance behavior has not been verified live.
+
+
+7. Rotate the reported Carto API key
+-----------------------------------
+Owner: Carto account administrator
+
+Workflow:
+1. Identify the affected Carto key in the provider account without committing
+   or sharing its value.
+2. Create a replacement key with only the required restrictions and origins.
+3. Update the approved deployment configuration and verify map functionality.
+4. Revoke the old key at the provider.
+5. Search repository history and distributed archives for exposed copies and
+   follow the organization's credential incident process if needed.
+
+Complete when the old key is revoked and the replacement works with the intended
+restrictions. This repository change cannot rotate a key in the Carto account.
+
+
+References
+----------
+Aircraft API contract: asi-backend/asi-backend/DEVICE_API.md
+Database migration:     asi-backend/asi-backend/src/main/resources/db/migration/V6__aircraft_integration_contract.sql
+Backend tests:          asi-backend/asi-backend/src/test

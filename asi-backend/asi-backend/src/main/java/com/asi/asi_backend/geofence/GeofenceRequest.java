@@ -17,8 +17,11 @@ public record GeofenceRequest(@NotBlank @Size(max = 120) String name,
 	public record Point(@DecimalMin("-90.0") @DecimalMax("90.0") @NotNull Double lat,
 		@DecimalMin("-180.0") @DecimalMax("180.0") @NotNull Double lng) { }
 
+	/** Reference zones (administrative boundaries) are informational: never authoritative, never used in validation. */
+	public boolean isReference() { return "reference".equals(type); }
+
 	public void validateGeometry() {
-		if (!type.equals("authorized") && !type.equals("restricted")) throw new IllegalArgumentException("Invalid geofence type.");
+		if (!type.equals("authorized") && !type.equals("restricted") && !type.equals("reference")) throw new IllegalArgumentException("Invalid geofence type.");
 		if (shape.equals("polygon")) {
 			if (points == null || points.size() < 3 || points.contains(null) || center != null || radiusM != null) throw new IllegalArgumentException("Invalid polygon geometry.");
 		} else if (shape.equals("circle")) {

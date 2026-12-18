@@ -1,0 +1,10 @@
+{
+  "java.jdt.ls.java.home": "/home/jeckman/.local/jdks/jdk-21.0.12.1+1",
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-21",
+      "path": "/home/jeckman/.local/jdks/jdk-21.0.12.1+1",
+      "default": true
+    }
+  ]
+}

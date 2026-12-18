@@ -64,18 +64,36 @@ public class MissionController {
 	}
 
 	@GetMapping
-	@Operation(summary = "List operator missions")
+	@Operation(summary = "List missions", description = "Missions the operator owns, newest change first. Roles with mission:view_all (analysts) see every operator's missions read-only; ownedByMe says which are editable.")
 	public List<Map<String, Object>> list(@AuthenticationPrincipal Jwt jwt) {
-		return jdbc.query("SELECT id, status, payload_json, validation_json FROM missions WHERE owner_id = ? ORDER BY updated_at DESC LIMIT 100",
-			(rs, row) -> responseFromRow(rs.getObject("id", UUID.class), rs.getString("status"), rs.getString("payload_json"), rs.getString("validation_json")), operatorId(jwt));
+		UUID me = operatorId(jwt);
+		String sql = "SELECT m.id,m.owner_id,m.status,m.payload_json,m.validation_json,m.created_at,m.updated_at,m.submitted_at,a.aircraft_id FROM missions m LEFT JOIN mission_assignments a ON a.mission_id=m.id"
+			+ (MissionAccess.canViewAll() ? "" : " WHERE m.owner_id=?") + " ORDER BY m.updated_at DESC LIMIT 100";
+		org.springframework.jdbc.core.RowMapper<Map<String, Object>> mapper = (rs, row) -> listedMission(rs, me);
+		return MissionAccess.canViewAll() ? jdbc.query(sql, mapper) : jdbc.query(sql, mapper, me);
 	}
 
 	@GetMapping("/{id}")
 	@Operation(summary = "Get a mission")
 	public Map<String, Object> get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-		return jdbc.query("SELECT id, status, payload_json, validation_json FROM missions WHERE id = ? AND owner_id = ?",
-			(rs, row) -> responseFromRow(rs.getObject("id", UUID.class), rs.getString("status"), rs.getString("payload_json"), rs.getString("validation_json")),
-			id, operatorId(jwt)).stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		UUID me = operatorId(jwt);
+		String sql = "SELECT m.id,m.owner_id,m.status,m.payload_json,m.validation_json,m.created_at,m.updated_at,m.submitted_at,a.aircraft_id FROM missions m LEFT JOIN mission_assignments a ON a.mission_id=m.id WHERE m.id=?"
+			+ (MissionAccess.canViewAll() ? "" : " AND m.owner_id=?");
+		org.springframework.jdbc.core.RowMapper<Map<String, Object>> mapper = (rs, row) -> listedMission(rs, me);
+		List<Map<String, Object>> rows = MissionAccess.canViewAll() ? jdbc.query(sql, mapper, id) : jdbc.query(sql, mapper, id, me);
+		return rows.stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	/** Mission response plus additive record metadata (timestamps, ownership). */
+	private Map<String, Object> listedMission(java.sql.ResultSet rs, UUID me) throws java.sql.SQLException {
+		Map<String, Object> response = new java.util.LinkedHashMap<>(responseFromRow(rs.getObject("id", UUID.class), rs.getString("status"),
+			rs.getString("payload_json"), rs.getString("validation_json"), rs.getString("aircraft_id")));
+		response.put("createdAt", rs.getTimestamp("created_at").toInstant().toString());
+		response.put("updatedAt", rs.getTimestamp("updated_at").toInstant().toString());
+		java.sql.Timestamp submitted = rs.getTimestamp("submitted_at");
+		if (submitted != null) response.put("submittedAt", submitted.toInstant().toString());
+		response.put("ownedByMe", me.equals(rs.getObject("owner_id", UUID.class)));
+		return response;
 	}
 
 	@PostMapping("/{id}/validate")
@@ -128,7 +146,7 @@ public class MissionController {
 				MissionDraftRequest draft = objectMapper.readValue(payload, MissionDraftRequest.class);
 				Map<String, Object> result = evaluate(draft);
 				if (!Boolean.TRUE.equals(result.get("valid"))) throw new ResponseStatusException(HttpStatus.CONFLICT);
-				String sourceVersions = jdbc.query("SELECT source_authority || ':' || source_version FROM geofences WHERE active=TRUE AND authoritative=TRUE ORDER BY source_authority, id",
+				String sourceVersions = jdbc.query("SELECT source_authority || ':' || source_version FROM geofences WHERE active=TRUE AND authoritative=TRUE AND fence_type IN ('authorized','restricted') ORDER BY source_authority, id",
 					(r, row) -> r.getString(1)).stream().distinct().collect(java.util.stream.Collectors.joining("\n"));
 				String fenceVersion = sha256(sourceVersions);
 				MissionSigningService.SignedManifest signed = signingService.sign(id.toString(), payload, fenceVersion);
@@ -159,25 +177,88 @@ public class MissionController {
 		return Map.of("missionId", id, "aircraftId", request.aircraftId(), "status", "assigned");
 	}
 
+	@PostMapping("/{id}/cancel")
+	@Operation(summary = "Cancel a submitted mission and notify its assigned aircraft on next sync")
+	@Transactional
+	public Map<String, Object> cancel(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt, HttpServletRequest servletRequest) {
+		UUID owner = operatorId(jwt);
+		int changed = jdbc.update("UPDATE missions SET status='cancelled',updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=? AND owner_id=? AND status='submitted'", id, owner);
+		if (changed == 0) throw new ResponseStatusException(HttpStatus.CONFLICT);
+		jdbc.update("UPDATE commands SET command_status='expired' WHERE mission_id=? AND command_status IN ('queued','delivered')", id);
+		jdbc.update("INSERT INTO mission_events (id,mission_id,occurred_at,level,event_text,source) VALUES (?,?,CURRENT_TIMESTAMP,'warn','Mission cancelled by operator','operator')", UUID.randomUUID(), id);
+		jdbc.update("INSERT INTO audit_events (id,actor_id,event_type,subject_type,subject_id,outcome,correlation_id,details_json) VALUES (?,?, 'mission.cancelled','mission',?,'success',?,'{}')",
+			UUID.randomUUID(), owner, id.toString(), String.valueOf(servletRequest.getAttribute("correlationId")));
+		return Map.of("missionId", id, "status", "cancelled");
+	}
+
 	@GetMapping("/sync")
 	@Operation(summary = "Synchronize assigned missions and queued commands", description = "Aircraft authenticated with signed device headers may send If-None-Match to receive 304 when unchanged.")
 	public ResponseEntity<Map<String, Object>> sync(org.springframework.security.core.Authentication authentication,
 		@org.springframework.web.bind.annotation.RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
 		String aircraftId = authentication.getName();
 		if (aircraftId == null || !deviceRegistry.activeKeys().containsKey(aircraftId)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-		jdbc.update("UPDATE commands SET command_status='expired' WHERE command_status='queued' AND expires_at < CURRENT_TIMESTAMP AND aircraft_id=?", aircraftId);
-		jdbc.update("UPDATE commands SET command_status='expired' WHERE command_status='queued' AND aircraft_id=? AND mission_id IN (SELECT id FROM missions WHERE status<>'submitted')", aircraftId);
-		List<Map<String, Object>> missions = jdbc.query("SELECT m.id,m.manifest_json,m.manifest_signature,m.manifest_hmac,m.signature_key_id,m.version FROM missions m JOIN mission_assignments a ON a.mission_id=m.id WHERE a.aircraft_id=? AND a.loaded_at IS NULL AND m.status='submitted' ORDER BY a.assigned_at LIMIT 10",
-			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class), "manifest", rs.getString("manifest_json"),
-				"signature", java.util.Base64.getEncoder().encodeToString(rs.getBytes("manifest_signature")),
-				"hmac", java.util.Base64.getEncoder().encodeToString(rs.getBytes("manifest_hmac")), "keyId", rs.getString("signature_key_id"), "version", rs.getLong("version")), aircraftId);
-		List<Map<String, Object>> commands = jdbc.query("SELECT id,mission_id,command_type,priority,created_at,expires_at FROM commands WHERE aircraft_id=? AND command_status='queued' AND expires_at > CURRENT_TIMESTAMP ORDER BY priority DESC,created_at,id LIMIT 100",
-			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class), "missionId", rs.getObject("mission_id", UUID.class), "type", rs.getString("command_type"), "priority", rs.getInt("priority"), "createdAt", rs.getTimestamp("created_at").toInstant().toString(), "expiresAt", rs.getTimestamp("expires_at").toInstant().toString()), aircraftId);
-		Map<String, Object> body = Map.of("missions", missions, "commands", commands);
+		jdbc.update("UPDATE commands SET command_status='expired' WHERE command_status IN ('queued','delivered') AND expires_at < CURRENT_TIMESTAMP AND aircraft_id=?", aircraftId);
+		jdbc.update("UPDATE commands SET command_status='expired' WHERE command_status IN ('queued','delivered') AND aircraft_id=? AND mission_id IN (SELECT id FROM missions WHERE status<>'submitted')", aircraftId);
+		List<Map<String, Object>> missions = jdbc.query("SELECT m.id,m.manifest_json,m.manifest_signature,m.manifest_hmac,m.signature_key_id,m.version,a.assigned_at FROM missions m JOIN mission_assignments a ON a.mission_id=m.id WHERE a.aircraft_id=? AND m.status='submitted' ORDER BY a.assigned_at LIMIT 10",
+			(rs, row) -> {
+				Map<String, Object> mission = new java.util.LinkedHashMap<>();
+				UUID missionId = rs.getObject("id", UUID.class);
+				String manifest = rs.getString("manifest_json");
+				long version = rs.getLong("version");
+				mission.put("id", missionId); mission.put("manifest", manifest);
+				mission.put("signature", java.util.Base64.getEncoder().encodeToString(rs.getBytes("manifest_signature")));
+				mission.put("hmac", java.util.Base64.getEncoder().encodeToString(rs.getBytes("manifest_hmac")));
+				mission.put("keyId", rs.getString("signature_key_id")); mission.put("version", version);
+				mission.put("assignment", signedAssignment(missionId, aircraftId, version, manifest, rs.getTimestamp("assigned_at").toInstant()));
+				return mission;
+			}, aircraftId);
+		List<Map<String, Object>> commands = jdbc.query("SELECT id,mission_id,command_type,command_status,priority,created_at,expires_at FROM commands WHERE aircraft_id=? AND command_status IN ('queued','delivered') AND expires_at > CURRENT_TIMESTAMP ORDER BY priority DESC,created_at,id LIMIT 100",
+			(rs, row) -> {
+				Map<String, Object> command = new java.util.LinkedHashMap<>();
+				command.put("id", rs.getObject("id", UUID.class)); command.put("missionId", rs.getObject("mission_id", UUID.class));
+				command.put("type", rs.getString("command_type")); command.put("status", rs.getString("command_status")); command.put("priority", rs.getInt("priority"));
+				command.put("createdAt", rs.getTimestamp("created_at").toInstant().toString()); command.put("expiresAt", rs.getTimestamp("expires_at").toInstant().toString());
+				command.put("authorization", signedCommand(command, aircraftId));
+				return command;
+			}, aircraftId);
+		List<Map<String, Object>> missionUpdates = jdbc.query("SELECT m.id,m.status,m.version FROM missions m JOIN mission_assignments a ON a.mission_id=m.id WHERE a.aircraft_id=? AND m.status<>'submitted' ORDER BY a.assigned_at LIMIT 100",
+			(rs, row) -> Map.of("id", rs.getObject("id", UUID.class), "status", rs.getString("status"), "version", rs.getLong("version")), aircraftId);
+		Map<String, Object> body = Map.of("missions", missions, "missionUpdates", missionUpdates, "commands", commands);
 		String etag = "\"" + sha256(serialize(body)) + "\"";
 		if (etag.equals(ifNoneMatch)) return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
 		for (Map<String, Object> command : commands) jdbc.update("UPDATE commands SET command_status='delivered', delivered_at=CURRENT_TIMESTAMP WHERE id=? AND command_status='queued'", command.get("id"));
 		return ResponseEntity.ok().eTag(etag).body(body);
+	}
+
+	/**
+	 * Signed binding of a submitted mission to one aircraft (DEVICE_API.md, "Signed assignments and commands"). The
+	 * manifest itself is signed at submit time, before any aircraft is chosen, so the aircraft identity, mission version
+	 * and validity period are carried here and bound to the manifest by its SHA-256.
+	 */
+	private Map<String, Object> signedAssignment(UUID missionId, String aircraftId, long version, String manifest, java.time.Instant assignedAt) {
+		if (!signingService.canSignDocuments()) return null;
+		Map<String, Object> document = new java.util.LinkedHashMap<>();
+		document.put("type", "asi.mission-assignment"); document.put("schemaVersion", 1);
+		document.put("missionId", missionId.toString()); document.put("aircraftId", aircraftId); document.put("missionVersion", version);
+		document.put("manifestSha256", sha256(manifest)); document.put("assignedAt", assignedAt.toString());
+		document.put("expiresAt", assignedAt.plus(signingService.assignmentTtl()).toString());
+		return signedView(signingService.signDocument(document));
+	}
+
+	/** Signed authorisation of a queued command for one aircraft. Aircraft must not act on an unsigned command. */
+	private Map<String, Object> signedCommand(Map<String, Object> command, String aircraftId) {
+		if (!signingService.canSignCommands()) return null;
+		Map<String, Object> document = new java.util.LinkedHashMap<>();
+		document.put("type", "asi.command"); document.put("schemaVersion", 1);
+		document.put("commandId", String.valueOf(command.get("id"))); document.put("missionId", String.valueOf(command.get("missionId")));
+		document.put("aircraftId", aircraftId); document.put("commandType", command.get("type")); document.put("priority", command.get("priority"));
+		document.put("createdAt", command.get("createdAt")); document.put("expiresAt", command.get("expiresAt"));
+		return signedView(signingService.signCommandDocument(document));
+	}
+
+	private static Map<String, Object> signedView(MissionSigningService.SignedDocument signed) {
+		if (signed == null) return null;
+		return Map.of("document", signed.json(), "signature", signed.signatureBase64(), "keyId", signed.keyId());
 	}
 
 	private Map<String, Object> evaluate(MissionDraftRequest draft) {
@@ -197,7 +278,7 @@ public class MissionController {
 		for (MissionDraftRequest.Waypoint wp : draft.waypoints()) if (!(wp.rfStartMHz() < wp.rfEndMHz())) configFailures.add(wp.id());
 		checks.add(check("config", "Mission configuration", configFailures.isEmpty() ? "passed" : "failed",
 			configFailures.isEmpty() ? "Route, survey area, and RF bands are complete." : "A route, polygon, or increasing RF band is required.", configFailures.stream().distinct().toList()));
-		List<Fence> fences = jdbc.query("SELECT fence_type, shape, geometry_json, max_altitude_m FROM geofences WHERE active=TRUE AND authoritative=TRUE ORDER BY id LIMIT 51",
+		List<Fence> fences = jdbc.query("SELECT fence_type, shape, geometry_json, max_altitude_m FROM geofences WHERE active=TRUE AND authoritative=TRUE AND fence_type IN ('authorized','restricted') ORDER BY id LIMIT 51",
 			(rs, row) -> new Fence(rs.getString("fence_type"), rs.getString("shape"), readGeometry(rs.getString("geometry_json")), rs.getDouble("max_altitude_m")));
 		List<Fence> authorized = fences.stream().filter(f -> f.type().equals("authorized")).toList();
 		List<Fence> restricted = fences.stream().filter(f -> f.type().equals("restricted")).toList();
@@ -234,19 +315,9 @@ public class MissionController {
 		boolean signingReady = signingService.isConfigured();
 		checks.add(check("signing", "Mission signature", signingReady ? "passed" : "failed",
 			signingReady ? "Signing keys are configured." : "Mission signing keys are not configured.", List.of()));
-		double distance = 0, durationSeconds = draft.waypoints().stream().mapToDouble(MissionDraftRequest.Waypoint::loiter).sum();
-		for (int i = 1; i < draft.waypoints().size(); i++) {
-			MissionDraftRequest.Waypoint previous = draft.waypoints().get(i - 1), next = draft.waypoints().get(i);
-			double segment = distanceMeters(previous.lat(), previous.lng(), next.lat(), next.lng()); distance += segment;
-			durationSeconds += segment / Math.max(1.0, previous.speed());
-		}
-		double batteryUse = durationSeconds / (22.0 * 60.0) * 100.0;
-		double reserve = 100 - batteryUse;
-		String enduranceStatus = batteryUse > 100 || distance > 200_000 ? "failed" : batteryUse > 75 ? "warning" : "passed";
-		checks.add(check("endurance", "Battery endurance", enduranceStatus, String.format(java.util.Locale.ROOT, "%.0f%% estimated consumption using the 22 minute advisory model.", batteryUse), List.of()));
-		String reserveStatus = reserve < 25 ? "failed" : reserve < 30 ? "warning" : "passed";
-		checks.add(check("rtl", "Return-to-launch reserve", reserveStatus, String.format(java.util.Locale.ROOT, "%.0f%% estimated battery reserve; minimum is 25%%.", Math.max(0, reserve)), List.of()));
-		return Map.of("checks", checks, "valid", airspaceOk && signingReady && configFailures.isEmpty() && !"failed".equals(enduranceStatus) && !"failed".equals(reserveStatus));
+		checks.add(check("endurance", "Aircraft endurance", "warning", "Not evaluated: no verified aircraft-specific endurance profile is configured.", List.of()));
+		checks.add(check("rtl", "Return-to-launch reserve", "warning", "Not evaluated: aircraft battery capacity and reserve policy are unavailable.", List.of()));
+		return Map.of("checks", checks, "valid", airspaceOk && signingReady && configFailures.isEmpty());
 	}
 
 	private List<MissionDraftRequest.Coordinate> sampleSegment(MissionDraftRequest.Coordinate start, MissionDraftRequest.Coordinate end, double spacingMeters) {
@@ -337,10 +408,12 @@ public class MissionController {
 
 	private record Fence(String type, String shape, Map<String, Object> geometry, double maxAltitude) { }
 
-	private Map<String, Object> responseFromRow(UUID id, String status, String payload, String validation) {
+	private Map<String, Object> responseFromRow(UUID id, String status, String payload, String validation, String aircraftId) {
 		try {
 			MissionDraftRequest draft = objectMapper.readValue(payload, MissionDraftRequest.class);
-			return missionResponse(id, status, draft, objectMapper.readValue(validation, new TypeReference<Map<String, Object>>() { }));
+			Map<String, Object> response = new java.util.LinkedHashMap<>(missionResponse(id, status, draft, objectMapper.readValue(validation, new TypeReference<Map<String, Object>>() { })));
+			if (aircraftId != null) response.put("assignedAircraft", aircraftId);
+			return Map.copyOf(response);
 		} catch (JsonProcessingException ex) { throw new IllegalStateException("Stored mission payload is invalid.", ex); }
 	}
 

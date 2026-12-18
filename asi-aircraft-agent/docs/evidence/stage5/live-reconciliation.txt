@@ -1,0 +1,21 @@
+Stage 5 live store-and-forward run — real Spring Boot backend + PostgreSQL + PX4 SIH (Docker), 2026-12-04
+Backend started with the user's command (.env only). Agent: simulation env, MAVSDK udpin 14540.
+
+1. Agent A starts (backend up), runs 40 s. At ~12 s the backend process is killed.
+2. Agent A stops while the backend is still down -> "backend.undelivered_retained stored={'telemetry': 30}".
+3. Backend restarted with the user's command. Agent B starts on the same SQLite file, runs 30 s.
+
+Agent side
+  agent A mapped telemetry records : 39
+  agent B mapped telemetry records : 29
+  outbox after B (kind,state,count): [] (empty)
+  loss ledger                      : [] (empty)
+
+Backend side (telemetry_records, aircraft asi-drone-001, recorded_at >= 2026-12-04T22:46:53.332845Z)
+  rows, distinct sequence_id : 68, 68
+  by record_source           : recovered=30, live=38
+  received > 20 s after measurement: 30
+
+Result: 39 + 29 = 68 produced, 68 stored, 0 duplicates, 0 ledgered losses. The 30 records held on disk across the
+outage and agent restart were delivered with their original measurement time and labelled "recovered".
+Scope: one outage of ~45 s with one agent restart, one aircraft, on a developer workstation (not a Raspberry Pi).

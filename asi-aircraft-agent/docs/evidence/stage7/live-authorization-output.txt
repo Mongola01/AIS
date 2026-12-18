@@ -1,0 +1,28 @@
+--- no credentials / forged credentials ---
+PASS  anonymous GET /missions: 401 (expected 401)
+PASS  anonymous POST /commands: 401 (expected 401)
+PASS  tampered JWT GET /missions: 401 (expected 401)
+--- spectrum_analyst (view-only role) ---
+PASS  analyst POST /commands: 403 (expected (403, 404))
+PASS  analyst POST /missions (create): 403 (expected (400, 403))
+PASS  analyst POST /missions/{id}/cancel: 403 (expected (403, 404))
+PASS  analyst GET commander's mission: 404 (expected (403, 404))
+PASS  analyst stream ticket for commander's mission: 404 (expected (403, 404))
+PASS  analyst GET /aircraft (view): 200 (expected (200, 403))
+--- mission_commander ---
+PASS  commander GET own mission: 200 (expected 200)
+PASS  commander POST /commands on own submitted mission: 200 (expected 200)
+--- credential type separation ---
+PASS  operator JWT on device /missions/sync: 401 (expected (401, 403))
+PASS  device HMAC on operator /missions: 401 (expected (401, 403))
+--- device authentication ---
+PASS  asi-drone-001 sync: 200 (expected 200)
+PASS  asi-drone-001 sees its mission: True (expected True)
+PASS  replayed nonce: 401 (expected 401)
+PASS  timestamp 120 s old: 401 (expected 401)
+PASS  wrong key: 401 (expected 401)
+PASS  asi-drone-001 signed with drone-002's key: 401 (expected 401)
+PASS  asi-drone-002 sync: 200 (expected 200)
+PASS  asi-drone-002 cannot see drone-001's mission: False (expected False)
+PASS  asi-drone-002 ingest into drone-001's mission: 403 (expected 403)
+=== 22/22 checks passed ===
