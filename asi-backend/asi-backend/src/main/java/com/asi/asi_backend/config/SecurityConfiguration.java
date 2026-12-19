@@ -70,6 +70,8 @@ public class SecurityConfiguration {
 				.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/commands/**").hasAuthority("mission:execute")
 				.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/commands/**").hasAuthority("mission:view")
 				.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/telemetry/missions/*/rf/*/review").hasAuthority("rf:review")
+				.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/telemetry/missions/*/rf").hasAuthority("rf:record")
+				.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/telemetry/missions/*/camera").hasAuthority("rf:record")
 				.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/telemetry/ingest", "/api/v1/drone/ack").hasAuthority("DEVICE")
 				.requestMatchers(org.springframework.http.HttpMethod.POST, "/api/v1/drone/status").hasAuthority("DEVICE")
 				.requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/telemetry/**").hasAuthority("mission:view")

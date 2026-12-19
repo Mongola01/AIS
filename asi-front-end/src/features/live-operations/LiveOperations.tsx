@@ -270,6 +270,7 @@ export default function LiveOperations() {
   const setDemoView = (demo: boolean) => setParams(demo ? { view: 'demo' } : {}, { replace: true });
   const [category, setCategory] = useState<EventCategory>('all');
   const [showAllMissions, setShowAllMissions] = useState(false);
+  const [showSelectionPanel, setShowSelectionPanel] = useState(true);
   const [focusPoint, setFocusPoint] = useState<{ location: LatLng; nonce: number } | null>(null);
   const now = useNow(1000);
 
@@ -305,7 +306,7 @@ export default function LiveOperations() {
   const CATEGORY_LABEL = { mission: 'Mission event', rf: 'RF detection', camera: 'Camera detection' } as const;
 
   return (
-    <div className="ops">
+    <div className={`ops${showSelectionPanel ? '' : ' selection-collapsed'}`}>
       <div className="ops-context" role="group" aria-label="Current selection">
         <div className="ctx-item"><span>Mission</span><strong>{selectedMission
           ? <><span className="mono" title={selectedMission.id}>{shortId(selectedMission.id)}</span> · {missionStatus(selectedMission.status).label}</> : 'None selected'}</strong></div>
@@ -319,9 +320,13 @@ export default function LiveOperations() {
           <button type="button" aria-pressed={!demoView} onClick={() => setDemoView(false)}>Live data</button>
           <button type="button" aria-pressed={demoView} onClick={() => setDemoView(true)}>Training simulation</button>
         </div>
+        <button type="button" className="btn small ops-list-toggle" aria-expanded={showSelectionPanel} aria-controls="ops-selection-panel"
+          onClick={() => setShowSelectionPanel((shown) => !shown)}>
+          {showSelectionPanel ? 'Hide aircraft and missions' : 'Show aircraft and missions'}
+        </button>
       </div>
 
-      <aside className="ops-left" aria-label="Aircraft and missions">
+      <aside className="ops-left" id="ops-selection-panel" aria-label="Aircraft and missions" hidden={!showSelectionPanel}>
         <section className="ops-section">
           <div className="ops-section-title"><h2>Aircraft</h2><span className="ops-muted">{aircraft.length}</span></div>
           {loading && !loadedAt ? <p className="ops-muted">Loading aircraft…</p> : null}

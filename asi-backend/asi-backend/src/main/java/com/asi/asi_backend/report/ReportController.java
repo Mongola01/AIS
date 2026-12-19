@@ -90,10 +90,10 @@ public class ReportController {
 		if (missionRows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		List<Map<String, Object>> telemetry = jdbc.query("SELECT sequence_id,recorded_at,latitude,longitude,altitude_m,heading_deg,speed_mps,battery_pct,voltage_v,compute_temp_c,lte_dbm,record_source FROM telemetry_records WHERE mission_id=? ORDER BY recorded_at,sequence_id LIMIT 10000",
 			(rs, row) -> row("type", "telemetry", "seq", rs.getLong("sequence_id"), "t", rs.getTimestamp("recorded_at").toInstant().toString(), "lat", rs.getDouble("latitude"), "lng", rs.getDouble("longitude"), "alt", rs.getDouble("altitude_m"), "heading", rs.getDouble("heading_deg"), "speed", rs.getDouble("speed_mps"), "battery", rs.getDouble("battery_pct"), "voltage", rs.getDouble("voltage_v"), "tempC", rs.getDouble("compute_temp_c"), "lteDbm", rs.getObject("lte_dbm"), "source", rs.getString("record_source")), missionId);
-		List<Map<String, Object>> radio = jdbc.query("SELECT id,sequence_id,frequency_mhz,signal_dbm,latitude,longitude,recorded_at,confidence,classification,review_status FROM rf_detections WHERE mission_id=? ORDER BY recorded_at,id LIMIT 10000",
-			(rs, row) -> row("type", "rf", "id", rs.getString("id"), "seq", rs.getLong("sequence_id"), "freqMHz", rs.getDouble("frequency_mhz"), "dbm", rs.getDouble("signal_dbm"), "lat", rs.getDouble("latitude"), "lng", rs.getDouble("longitude"), "t", rs.getTimestamp("recorded_at").toInstant().toString(), "confidence", rs.getDouble("confidence"), "classification", rs.getString("classification"), "status", rs.getString("review_status")), missionId);
-		List<Map<String, Object>> camera = jdbc.query("SELECT id,sequence_id,label,confidence,latitude,longitude,recorded_at FROM camera_detections WHERE mission_id=? ORDER BY recorded_at,id LIMIT 10000",
-			(rs, row) -> row("type", "camera", "id", rs.getString("id"), "seq", rs.getLong("sequence_id"), "label", rs.getString("label"), "confidence", rs.getDouble("confidence"), "lat", rs.getDouble("latitude"), "lng", rs.getDouble("longitude"), "t", rs.getTimestamp("recorded_at").toInstant().toString()), missionId);
+		List<Map<String, Object>> radio = jdbc.query("SELECT * FROM (SELECT d.id,d.sequence_id,d.frequency_mhz,d.signal_dbm,d.latitude,d.longitude,d.recorded_at,d.confidence,d.classification,d.review_status,'aircraft' AS source,NULL::varchar AS recorded_by FROM rf_detections d WHERE d.mission_id=? UNION ALL SELECT d.id,NULL::bigint,d.frequency_mhz,d.signal_dbm,d.latitude,d.longitude,d.recorded_at,d.confidence,d.classification,d.review_status,'operator' AS source,o.username AS recorded_by FROM operator_rf_detections d LEFT JOIN operators o ON o.id=d.recorded_by WHERE d.mission_id=?) detections ORDER BY recorded_at,id LIMIT 10000",
+			(rs, row) -> row("type", "rf", "id", rs.getString("id"), "seq", rs.getObject("sequence_id"), "freqMHz", rs.getDouble("frequency_mhz"), "dbm", rs.getDouble("signal_dbm"), "lat", rs.getDouble("latitude"), "lng", rs.getDouble("longitude"), "t", rs.getTimestamp("recorded_at").toInstant().toString(), "confidence", rs.getDouble("confidence"), "classification", rs.getString("classification"), "status", rs.getString("review_status"), "source", rs.getString("source"), "recordedBy", rs.getString("recorded_by")), missionId, missionId);
+		List<Map<String, Object>> camera = jdbc.query("SELECT * FROM (SELECT id,sequence_id,label,confidence,latitude,longitude,recorded_at,'aircraft' AS source,NULL::varchar AS recorded_by FROM camera_detections WHERE mission_id=? UNION ALL SELECT d.id,NULL::bigint,d.label,d.confidence,d.latitude,d.longitude,d.recorded_at,'operator' AS source,o.username AS recorded_by FROM operator_camera_detections d LEFT JOIN operators o ON o.id=d.recorded_by WHERE d.mission_id=?) detections ORDER BY recorded_at,id LIMIT 10000",
+			(rs, row) -> row("type", "camera", "id", rs.getString("id"), "seq", rs.getObject("sequence_id"), "label", rs.getString("label"), "confidence", rs.getDouble("confidence"), "lat", rs.getDouble("latitude"), "lng", rs.getDouble("longitude"), "t", rs.getTimestamp("recorded_at").toInstant().toString(), "source", rs.getString("source"), "recordedBy", rs.getString("recorded_by")), missionId, missionId);
 		List<Map<String, Object>> events = jdbc.query("SELECT occurred_at,level,event_text,source FROM mission_events WHERE mission_id=? ORDER BY occurred_at,id LIMIT 10000",
 			(rs, row) -> row("t", rs.getTimestamp("occurred_at").toInstant().toString(), "level", rs.getString("level"), "text", rs.getString("event_text"), "source", rs.getString("source")), missionId);
 		List<Map<String, Object>> compliance = jdbc.query("SELECT event_type,outcome,details_json,occurred_at FROM audit_events WHERE subject_type='mission' AND subject_id=? ORDER BY occurred_at DESC LIMIT 1000",
@@ -106,21 +106,21 @@ public class ReportController {
 	}
 
 	private String csv(Map<String, Object> report) {
-		StringBuilder csv = new StringBuilder("recordType,timestamp,sequence,latitude,longitude,altitude,heading,speed,battery,voltage,tempC,lteDbm,frequencyMHz,signalDbm,confidence,label,classification,status,detail\r\n");
-		appendCsvRows(csv, (List<Map<String, Object>>) report.get("trajectory"), new String[]{"type", "t", "seq", "lat", "lng", "alt", "heading", "speed", "battery", "voltage", "tempC", "lteDbm"});
-		appendCsvRows(csv, (List<Map<String, Object>>) report.get("rfDetections"), new String[]{"type", "t", "seq", "lat", "lng", null, null, null, null, null, null, null, "freqMHz", "dbm", "confidence", null, "classification", "status"});
-		appendCsvRows(csv, (List<Map<String, Object>>) report.get("cameraDetections"), new String[]{"type", "t", "seq", "lat", "lng", null, null, null, null, null, null, null, null, null, "confidence", "label"});
+		StringBuilder csv = new StringBuilder("recordType,timestamp,sequence,latitude,longitude,altitude,heading,speed,battery,voltage,tempC,lteDbm,frequencyMHz,signalDbm,confidence,label,classification,status,detail,dataSource,recordedBy\r\n");
+		appendCsvRows(csv, (List<Map<String, Object>>) report.get("trajectory"), new String[]{"type", "t", "seq", "lat", "lng", "alt", "heading", "speed", "battery", "voltage", "tempC", "lteDbm", null, null, null, null, null, null, null, "source"});
+		appendCsvRows(csv, (List<Map<String, Object>>) report.get("rfDetections"), new String[]{"type", "t", "seq", "lat", "lng", null, null, null, null, null, null, null, "freqMHz", "dbm", "confidence", null, "classification", "status", null, "source", "recordedBy"});
+		appendCsvRows(csv, (List<Map<String, Object>>) report.get("cameraDetections"), new String[]{"type", "t", "seq", "lat", "lng", null, null, null, null, null, null, null, null, null, "confidence", "label", null, null, null, "source", "recordedBy"});
 		appendCsvRows(csv, (List<Map<String, Object>>) report.get("events"), new String[]{"source", "t", null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, "level", "text"});
 		Map<?, ?> integrity = (Map<?, ?>) report.get("integrity");
 		Object integrityValue = integrity.get("value");
-		csv.append("integrity,,,,,,,,,,,,,,,,,,\"HmacSHA256:").append(integrityValue == null ? "unavailable" : integrityValue).append("\"\r\n");
+		csv.append("integrity").append(",".repeat(20)).append(csvCell("HmacSHA256:" + (integrityValue == null ? "unavailable" : integrityValue), false)).append("\r\n");
 		return csv.toString();
 	}
 
 	private void appendCsvRows(StringBuilder out, List<Map<String, Object>> rows, String[] keys) {
 		for (Map<String, Object> row : rows) {
-			for (int i = 0; i < 19; i++) {
-				if (i > 0) out.append(','); String key = keys[i]; Object value = key == null ? "" : row.get(key);
+			for (int i = 0; i < 21; i++) {
+				if (i > 0) out.append(','); String key = i < keys.length ? keys[i] : null; Object value = key == null ? "" : row.get(key);
 				out.append(csvCell(value == null ? "" : String.valueOf(value), value instanceof Number));
 			}
 			out.append("\r\n");
@@ -155,7 +155,9 @@ public class ReportController {
 		for (Map<?, ?> point : (List<Map<?, ?>>) report.get("trajectory")) { if (pointCount++ >= 500) break; lines.add(point.get("seq") + " " + point.get("t") + " " + point.get("lat") + "," + point.get("lng") + " alt=" + point.get("alt")); }
 		if (((List<?>) report.get("trajectory")).size() > 500) lines.add("Trajectory listing truncated in PDF; full data is in JSON/CSV export.");
 			lines.add(""); lines.add("RF detections:");
-			for (Map<?, ?> detection : (List<Map<?, ?>>) report.get("rfDetections")) lines.add(detection.get("t") + " " + detection.get("freqMHz") + " MHz " + detection.get("dbm") + " dBm " + detection.get("classification"));
+			for (Map<?, ?> detection : (List<Map<?, ?>>) report.get("rfDetections")) lines.add(detection.get("t") + " " + detection.get("freqMHz") + " MHz " + detection.get("dbm") + " dBm " + detection.get("classification") + " [" + detection.get("source") + "]");
+			lines.add(""); lines.add("Camera detections:");
+			for (Map<?, ?> detection : (List<Map<?, ?>>) report.get("cameraDetections")) lines.add(detection.get("t") + " " + detection.get("label") + " confidence=" + detection.get("confidence") + " [" + detection.get("source") + "]");
 			for (String line : lines) {
 				if (y < 50) { stream.close(); page = new PDPage(PDRectangle.LETTER); document.addPage(page); stream = new PDPageContentStream(document, page); y = 740; }
 				stream.beginText(); stream.setFont(font, 9); stream.newLineAtOffset(45, y); stream.showText(ascii(line.length() > 150 ? line.substring(0, 150) : line)); stream.endText(); y -= 14;

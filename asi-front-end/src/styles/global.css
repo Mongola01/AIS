@@ -357,6 +357,7 @@ abbr[title] { text-decoration: underline dotted; cursor: help; }
 /* Mission planning */
 .plan { display: grid; grid-template-columns: minmax(0, 1fr) 400px; height: 100%; min-height: 0; }
 .plan-map { position: relative; min-height: 0; }
+.plan-map .toast { position: absolute; right: var(--s4); bottom: 68px; max-width: min(420px, calc(100% - 80px)); }
 .plan-panel { overflow-y: auto; background: var(--bg); border-left: 1px solid var(--border); padding: var(--s4); display: flex; flex-direction: column; gap: var(--s4); }
 .plan-panel .panel-body > .field:last-child { margin-bottom: 0; }
 .next-step { border-left: 4px solid var(--primary); }
@@ -379,8 +380,11 @@ abbr[title] { text-decoration: underline dotted; cursor: help; }
 .geofence-review > p, .geofence-review > ul { margin-bottom: var(--s2); }
 
 /* Live operations */
-.ops { display: grid; height: 100%; min-height: 0; grid-template-columns: 300px minmax(0, 1fr) 360px; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "ctx ctx ctx" "left map right" "left events right"; }
+.ops { display: grid; height: 100%; min-height: 0; grid-template-columns: 260px minmax(0, 1fr) 340px; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "ctx ctx ctx" "left map right" "left events right"; }
+.ops.selection-collapsed { grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "ctx ctx" "map right" "events right"; }
+.ops.selection-collapsed .ops-left { display: none; }
 .ops-context { grid-area: ctx; display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; padding: var(--s2) var(--s4); background: var(--surface); border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+.ops-list-toggle { margin-left: auto; }
 .ops-context .ctx-item { display: flex; flex-direction: column; line-height: 1.25; }
 .ops-context .ctx-item span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
 .ops-context .ctx-item strong { font-weight: 600; }
@@ -497,7 +501,8 @@ abbr[title] { text-decoration: underline dotted; cursor: help; }
 
 /* ---------------------------------------------------------------- 6. Responsive */
 @media (max-width: 1360px) {
-  .ops { grid-template-columns: 260px minmax(0, 1fr) 320px; }
+  .ops { grid-template-columns: 240px minmax(0, 1fr) 320px; }
+  .ops.selection-collapsed { grid-template-columns: minmax(0, 1fr) 320px; }
   .plan { grid-template-columns: minmax(0, 1fr) 360px; }
   .topbar-status .status-item.optional { display: none; }
 }
@@ -507,6 +512,7 @@ abbr[title] { text-decoration: underline dotted; cursor: help; }
   .shell .nav-link, .shell .sidebar-foot .nav-btn { justify-content: center; padding: 0; }
   .shell .sidebar-brand { justify-content: center; padding-inline: 0; }
   .ops { grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "ctx ctx" "map right" "events right" "left left"; grid-template-rows: auto minmax(360px, 1fr) auto auto; }
+  .ops.selection-collapsed { grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "ctx ctx" "map right" "events right"; }
   .ops-left { border-right: 0; border-top: 1px solid var(--border); }
   .split, .grid-2 { grid-template-columns: 1fr; }
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -526,6 +532,7 @@ abbr[title] { text-decoration: underline dotted; cursor: help; }
   .page { padding: var(--s4) var(--s3); gap: var(--s4); }
   .grid-3 { grid-template-columns: 1fr; }
   .ops { display: flex; flex-direction: column; height: auto; }
+  .ops.selection-collapsed .ops-left { display: none; }
   .ops-map-area { height: 60vh; }
   .ops-events-area { max-height: none; }
   .ops-right, .ops-left { border: 0; border-top: 1px solid var(--border); }
