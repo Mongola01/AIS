@@ -34,7 +34,8 @@ function rfDetections(value: unknown): RFDetection[] {
     if (typeof item.id !== 'string' || typeof item.classification !== 'string'
       || (item.status !== 'reviewed' && item.status !== 'new') || freqMHz === null || dbm === null || lat === null
       || lng === null || t === null || confidence === null) throw new Error('RF detection has invalid fields.');
-    return { id: item.id, freqMHz, dbm, lat, lng, t, confidence, classification: item.classification, status: item.status };
+    return { id: item.id, freqMHz, dbm, lat, lng, t, confidence, classification: item.classification, status: item.status,
+      source: item.source === 'operator' ? 'operator' : 'aircraft', recordedBy: optionalText(item.recordedBy) };
   });
 }
 
@@ -61,7 +62,8 @@ function cameraDetections(value: unknown): CameraDetection[] {
     const confidence = number(item.confidence), lat = number(item.lat), lng = number(item.lng), t = number(item.t);
     if (typeof item.id !== 'string' || typeof item.label !== 'string' || typeof item.mission !== 'string'
       || confidence === null || lat === null || lng === null || t === null) throw new Error('Camera detection has invalid fields.');
-    return { id: item.id, label: item.label, confidence, lat, lng, t, mission: item.mission };
+    return { id: item.id, label: item.label, confidence, lat, lng, t, mission: item.mission,
+      source: item.source === 'operator' ? 'operator' : 'aircraft', recordedBy: optionalText(item.recordedBy) };
   });
 }
 

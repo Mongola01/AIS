@@ -174,7 +174,7 @@ export default function MissionPlanning() {
           <p className="field-hint" style={{ marginTop: 'var(--s3)' }}>Time is estimated from planned speeds only. Wind, battery endurance and reserve are not modelled.</p>
         </Panel>
 
-        <Panel title="Survey settings" headingLevel={2} description="Used when generating a grid and for new waypoints.">
+        <Panel title="Survey settings" headingLevel={2} description="Used when generating a grid and for new waypoints." collapsible defaultOpen={false}>
           <div className="grid2">
             <NumField label="Line spacing" unit="m" value={s.params.spacing} disabled={!canEdit || locked} onCommit={(v) => s.setParams({ spacing: v })} />
             <NumField label="Altitude" unit="m above ground" value={s.params.altitude} disabled={!canEdit || locked} onCommit={(v) => s.setParams({ altitude: v })} />
@@ -194,7 +194,7 @@ export default function MissionPlanning() {
           </li>)}</ol>
         </Panel> : null}
 
-        <Panel title="Route and geofence review" headingLevel={2} actions={<span className="badge tone-neutral">Advisory</span>}>
+        <Panel title="Route and geofence review" headingLevel={2} collapsible defaultOpen={geofenceAnalysis.status !== 'known' || geofenceAnalysis.findings.length > 0} actions={<span className="badge tone-neutral">Advisory</span>}>
           <RouteGeofenceWarnings analysis={geofenceAnalysis} embedded />
         </Panel>
 

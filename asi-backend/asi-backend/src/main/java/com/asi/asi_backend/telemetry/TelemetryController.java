@@ -133,6 +133,64 @@ public class TelemetryController {
 			"rfInserted", rfInserted, "cameraInserted", cameraInserted, "records", recordResults);
 	}
 
+	@PostMapping("/missions/{missionId}/rf")
+	@Operation(summary = "Record an operator-entered RF detection")
+	@Transactional
+	public Map<String, Object> recordRf(@PathVariable UUID missionId, @Valid @RequestBody ManualDetectionRequests.Radio item,
+		@AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt, HttpServletRequest request) {
+		ensureRecordableMission(missionId, jwt);
+		if (item.t() > Instant.now().plusSeconds(300).toEpochMilli()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Detection time cannot be in the future.");
+		UUID operator = com.asi.asi_backend.mission.MissionAccess.operatorId(jwt);
+		String id = "operator-" + UUID.randomUUID();
+		jdbc.update("INSERT INTO operator_rf_detections (id,mission_id,frequency_mhz,signal_dbm,latitude,longitude,recorded_at,confidence,classification,recorded_by) VALUES (?,?,?,?,?,?,?,?,?,?)",
+			id, missionId, item.freqMHz(), item.dbm(), item.lat(), item.lng(), OffsetDateTime.ofInstant(Instant.ofEpochMilli(item.t()), ZoneOffset.UTC), item.confidence(), item.classification().trim(), operator);
+		auditManualDetection(operator, "rf.detection.recorded", "rf", id, missionId, request);
+		Map<String, Object> liveDetection = Map.of("id", id, "freqMHz", item.freqMHz(), "dbm", item.dbm(), "lat", item.lat(), "lng", item.lng(), "t", item.t(), "confidence", item.confidence(), "classification", item.classification().trim(), "status", "new", "source", "operator");
+		publishManualDetection(missionId, "rfDetections", liveDetection);
+		return jdbc.query("SELECT d.id,d.frequency_mhz,d.signal_dbm,d.latitude,d.longitude,d.recorded_at,d.confidence,d.classification,d.review_status,d.reviewed_at,'operator' AS source,creator.username AS recorded_by,reviewer.username AS reviewer FROM operator_rf_detections d LEFT JOIN operators creator ON creator.id=d.recorded_by LEFT JOIN operators reviewer ON reviewer.id=d.reviewed_by WHERE d.id=?",
+			(rs, row) -> rfView(rs), id).getFirst();
+	}
+
+	@PostMapping("/missions/{missionId}/camera")
+	@Operation(summary = "Record an operator-entered camera detection")
+	@Transactional
+	public Map<String, Object> recordCamera(@PathVariable UUID missionId, @Valid @RequestBody ManualDetectionRequests.Camera item,
+		@AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt, HttpServletRequest request) {
+		ensureRecordableMission(missionId, jwt);
+		if (item.t() > Instant.now().plusSeconds(300).toEpochMilli()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Detection time cannot be in the future.");
+		UUID operator = com.asi.asi_backend.mission.MissionAccess.operatorId(jwt);
+		String id = "operator-" + UUID.randomUUID();
+		jdbc.update("INSERT INTO operator_camera_detections (id,mission_id,label,confidence,latitude,longitude,recorded_at,recorded_by) VALUES (?,?,?,?,?,?,?,?)",
+			id, missionId, item.label(), item.confidence(), item.lat(), item.lng(), OffsetDateTime.ofInstant(Instant.ofEpochMilli(item.t()), ZoneOffset.UTC), operator);
+		auditManualDetection(operator, "camera.detection.recorded", "camera", id, missionId, request);
+		Map<String, Object> liveDetection = Map.of("id", id, "mission", missionId.toString(), "label", item.label(), "confidence", item.confidence(), "lat", item.lat(), "lng", item.lng(), "t", item.t(), "source", "operator");
+		publishManualDetection(missionId, "cameraDetections", liveDetection);
+		return jdbc.query("SELECT d.id,d.label,d.confidence,d.latitude,d.longitude,d.recorded_at,d.mission_id,'operator' AS source,creator.username AS recorded_by FROM operator_camera_detections d LEFT JOIN operators creator ON creator.id=d.recorded_by WHERE d.id=?",
+			(rs, row) -> cameraView(rs), id).getFirst();
+	}
+
+	private void auditManualDetection(UUID operator, String eventType, String detectionType, String id, UUID missionId, HttpServletRequest request) {
+		jdbc.update("INSERT INTO audit_events (id,actor_id,event_type,subject_type,subject_id,outcome,correlation_id,details_json) VALUES (?,?,?,'mission',?,'success',?,?)",
+			UUID.randomUUID(), operator, eventType, missionId.toString(), String.valueOf(request.getAttribute("correlationId")),
+			"{\"missionId\":\"" + missionId + "\",\"detectionId\":\"" + id + "\",\"detectionType\":\"" + detectionType + "\",\"source\":\"operator\"}");
+	}
+
+	private void publishManualDetection(UUID missionId, String collection, Map<String, Object> detection) {
+		Map<String, Object> event = new java.util.LinkedHashMap<>();
+		event.put("missionId", missionId); event.put("telemetry", List.of()); event.put("events", List.of());
+		event.put("rfDetections", collection.equals("rfDetections") ? List.of(detection) : List.of());
+		event.put("cameraDetections", collection.equals("cameraDetections") ? List.of(detection) : List.of());
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+			@Override public void afterCommit() { socketHandler.publish(missionId, event); }
+		});
+	}
+
+	private void ensureRecordableMission(UUID missionId, org.springframework.security.oauth2.jwt.Jwt jwt) {
+		access.ensureReadable(missionId, jwt);
+		Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM missions WHERE id=? AND status <> 'draft'", Integer.class, missionId);
+		if (count == null || count == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Detections can only be recorded for a submitted mission.");
+	}
+
 	private String invalidReason(Object value) {
 		if (value == null) return "null_record";
 		var violations = validator.validate(value);
@@ -164,8 +222,8 @@ public class TelemetryController {
 	@Operation(summary = "Get mission radio frequency detections")
 	public java.util.List<Map<String, Object>> rf(@PathVariable UUID missionId, @AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
 		access.ensureReadable(missionId, jwt);
-		return jdbc.query("SELECT d.id,d.frequency_mhz,d.signal_dbm,d.latitude,d.longitude,d.recorded_at,d.confidence,d.classification,d.review_status,d.reviewed_at,o.username AS reviewer FROM rf_detections d LEFT JOIN operators o ON o.id=d.reviewed_by WHERE d.mission_id=? ORDER BY d.recorded_at,d.id LIMIT 10000",
-			(rs, row) -> rfView(rs), missionId);
+		return jdbc.query("SELECT * FROM (SELECT d.id,d.frequency_mhz,d.signal_dbm,d.latitude,d.longitude,d.recorded_at,d.confidence,d.classification,d.review_status,d.reviewed_at,'aircraft' AS source,NULL::varchar AS recorded_by,o.username AS reviewer FROM rf_detections d LEFT JOIN operators o ON o.id=d.reviewed_by WHERE d.mission_id=? UNION ALL SELECT d.id,d.frequency_mhz,d.signal_dbm,d.latitude,d.longitude,d.recorded_at,d.confidence,d.classification,d.review_status,d.reviewed_at,'operator' AS source,creator.username AS recorded_by,reviewer.username AS reviewer FROM operator_rf_detections d LEFT JOIN operators creator ON creator.id=d.recorded_by LEFT JOIN operators reviewer ON reviewer.id=d.reviewed_by WHERE d.mission_id=?) detections ORDER BY recorded_at,id LIMIT 10000",
+			(rs, row) -> rfView(rs), missionId, missionId);
 	}
 
 	@PostMapping("/missions/{missionId}/rf/{detectionId}/review")
@@ -176,17 +234,19 @@ public class TelemetryController {
 		@AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt, HttpServletRequest request) {
 		access.ensureReadable(missionId, jwt);
 		UUID reviewer = com.asi.asi_backend.mission.MissionAccess.operatorId(jwt);
-		java.util.List<String> aircraft = jdbc.queryForList("SELECT aircraft_id FROM rf_detections WHERE mission_id=? AND id=?", String.class, missionId, detectionId);
-		if (aircraft.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-		if (aircraft.size() > 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "Detection id is ambiguous within this mission.");
-		int changed = jdbc.update("UPDATE rf_detections SET review_status='reviewed',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE mission_id=? AND id=? AND review_status='new'",
-			reviewer, missionId, detectionId);
+		Integer manual = jdbc.queryForObject("SELECT COUNT(*) FROM operator_rf_detections WHERE mission_id=? AND id=?", Integer.class, missionId, detectionId);
+		Integer aircraft = jdbc.queryForObject("SELECT COUNT(*) FROM rf_detections WHERE mission_id=? AND id=?", Integer.class, missionId, detectionId);
+		if ((manual == null || manual == 0) && (aircraft == null || aircraft == 0)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		if (manual != null && manual > 0 && aircraft != null && aircraft > 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "Detection id is ambiguous within this mission.");
+		int changed = manual != null && manual > 0
+			? jdbc.update("UPDATE operator_rf_detections SET review_status='reviewed',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE mission_id=? AND id=? AND review_status='new'", reviewer, missionId, detectionId)
+			: jdbc.update("UPDATE rf_detections SET review_status='reviewed',reviewed_by=?,reviewed_at=CURRENT_TIMESTAMP WHERE mission_id=? AND id=? AND review_status='new'", reviewer, missionId, detectionId);
 		if (changed == 1) {
 			jdbc.update("INSERT INTO audit_events (id,actor_id,event_type,subject_type,subject_id,outcome,correlation_id,details_json) VALUES (?,?, 'rf.detection.reviewed','rf_detection',?,'success',?,?)",
 				UUID.randomUUID(), reviewer, detectionId, String.valueOf(request.getAttribute("correlationId")), "{\"missionId\":\"" + missionId + "\"}");
 		}
-		return jdbc.query("SELECT d.id,d.frequency_mhz,d.signal_dbm,d.latitude,d.longitude,d.recorded_at,d.confidence,d.classification,d.review_status,d.reviewed_at,o.username AS reviewer FROM rf_detections d LEFT JOIN operators o ON o.id=d.reviewed_by WHERE d.mission_id=? AND d.id=?",
-			(rs, row) -> rfView(rs), missionId, detectionId).getFirst();
+		return jdbc.query("SELECT * FROM (SELECT d.id,d.frequency_mhz,d.signal_dbm,d.latitude,d.longitude,d.recorded_at,d.confidence,d.classification,d.review_status,d.reviewed_at,'aircraft' AS source,NULL::varchar AS recorded_by,o.username AS reviewer FROM rf_detections d LEFT JOIN operators o ON o.id=d.reviewed_by WHERE d.mission_id=? AND d.id=? UNION ALL SELECT d.id,d.frequency_mhz,d.signal_dbm,d.latitude,d.longitude,d.recorded_at,d.confidence,d.classification,d.review_status,d.reviewed_at,'operator' AS source,creator.username AS recorded_by,reviewer.username AS reviewer FROM operator_rf_detections d LEFT JOIN operators creator ON creator.id=d.recorded_by LEFT JOIN operators reviewer ON reviewer.id=d.reviewed_by WHERE d.mission_id=? AND d.id=?) detections LIMIT 1",
+			(rs, row) -> rfView(rs), missionId, detectionId, missionId, detectionId).getFirst();
 	}
 
 	private static Map<String, Object> rfView(java.sql.ResultSet rs) throws java.sql.SQLException {
@@ -194,6 +254,7 @@ public class TelemetryController {
 		value.put("id", rs.getString("id")); value.put("freqMHz", rs.getDouble("frequency_mhz")); value.put("dbm", rs.getDouble("signal_dbm"));
 		value.put("lat", rs.getDouble("latitude")); value.put("lng", rs.getDouble("longitude")); value.put("t", rs.getTimestamp("recorded_at").toInstant().toEpochMilli());
 		value.put("confidence", rs.getDouble("confidence")); value.put("classification", rs.getString("classification")); value.put("status", rs.getString("review_status"));
+		value.put("source", rs.getString("source")); value.put("recordedBy", rs.getString("recorded_by"));
 		java.sql.Timestamp reviewedAt = rs.getTimestamp("reviewed_at");
 		if (reviewedAt != null) { value.put("reviewedAt", reviewedAt.toInstant().toString()); value.put("reviewedBy", rs.getString("reviewer")); }
 		return value;
@@ -203,8 +264,16 @@ public class TelemetryController {
 	@Operation(summary = "Get mission camera detections")
 	public java.util.List<Map<String, Object>> camera(@PathVariable UUID missionId, @AuthenticationPrincipal org.springframework.security.oauth2.jwt.Jwt jwt) {
 		access.ensureReadable(missionId, jwt);
-		return jdbc.query("SELECT id,label,confidence,latitude,longitude,recorded_at FROM camera_detections WHERE mission_id=? ORDER BY recorded_at,id LIMIT 10000",
-			(rs, row) -> Map.of("id", rs.getString("id"), "label", rs.getString("label"), "confidence", rs.getDouble("confidence"), "lat", rs.getDouble("latitude"), "lng", rs.getDouble("longitude"), "t", rs.getTimestamp("recorded_at").toInstant().toEpochMilli(), "mission", missionId.toString()), missionId);
+		return jdbc.query("SELECT * FROM (SELECT id,label,confidence,latitude,longitude,recorded_at,mission_id,'aircraft' AS source,NULL::varchar AS recorded_by FROM camera_detections WHERE mission_id=? UNION ALL SELECT d.id,d.label,d.confidence,d.latitude,d.longitude,d.recorded_at,d.mission_id,'operator' AS source,o.username AS recorded_by FROM operator_camera_detections d LEFT JOIN operators o ON o.id=d.recorded_by WHERE d.mission_id=?) detections ORDER BY recorded_at,id LIMIT 10000",
+			(rs, row) -> cameraView(rs), missionId, missionId);
+	}
+
+	private static Map<String, Object> cameraView(java.sql.ResultSet rs) throws java.sql.SQLException {
+		Map<String, Object> value = new java.util.LinkedHashMap<>();
+		value.put("id", rs.getString("id")); value.put("label", rs.getString("label")); value.put("confidence", rs.getDouble("confidence"));
+		value.put("lat", rs.getDouble("latitude")); value.put("lng", rs.getDouble("longitude")); value.put("t", rs.getTimestamp("recorded_at").toInstant().toEpochMilli());
+		value.put("mission", rs.getString("mission_id")); value.put("source", rs.getString("source")); value.put("recordedBy", rs.getString("recorded_by"));
+		return value;
 	}
 
 	@GetMapping("/missions/{missionId}/events")

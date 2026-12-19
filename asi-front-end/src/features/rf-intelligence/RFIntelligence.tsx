@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AudioWaveform, Camera, RefreshCw } from 'lucide-react';
 import { api } from '../../services/api';
 import type { CameraDetection, RFDetection } from '../../types';
@@ -13,11 +13,15 @@ import { hasPermission } from '../../services/permissions';
 type Tab = 'rf' | 'camera' | 'training';
 type Review = 'all' | 'new' | 'reviewed';
 
-const reviewBadge = (status: RFDetection['status']) => status === 'reviewed'
+const reviewBadge = (status: RFDetection['status'], source?: RFDetection['source']) => status === 'reviewed'
   ? <StatusBadge tone="ok" label="Reviewed" title="Marked as reviewed in the backend." />
-  : <StatusBadge tone="warn" label="Unverified" title="Reported by the aircraft; not yet reviewed by an analyst." />;
+  : <StatusBadge tone="warn" label="Unverified" title={source === 'operator' ? 'Entered by an operator; not yet reviewed by an analyst.' : 'Reported by the aircraft; not yet reviewed by an analyst.'} />;
 const pct = (value: number) => `${Math.round(value * 100)}%`;
 const coords = (lat: number, lng: number) => `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+const localDateTime = () => {
+  const date = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000);
+  return date.toISOString().slice(0, 16);
+};
 
 /** Scatter of recorded detections: frequency against received level. Plots only backend records. */
 function DetectionChart({ detections, selectedId, onSelect }: { detections: RFDetection[]; selectedId: string | null; onSelect: (id: string) => void }) {
@@ -70,6 +74,44 @@ export default function RFIntelligence() {
   const canReview = hasPermission(role, 'rf:review');
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewResult, setReviewResult] = useState<{ tone: 'ok' | 'crit'; text: string } | null>(null);
+  const canRecord = hasPermission(role, 'rf:record');
+  const [recordBusy, setRecordBusy] = useState(false);
+  const [recordResult, setRecordResult] = useState<{ tone: 'ok' | 'crit'; text: string } | null>(null);
+  const [rfInput, setRfInput] = useState({ freqMHz: '', dbm: '', classification: '', confidence: '50', lat: '', lng: '', t: localDateTime() });
+  const [cameraInput, setCameraInput] = useState({ label: 'Human', confidence: '50', lat: '', lng: '', t: localDateTime() });
+
+  const recordRf = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!token || !missionId) return;
+    setRecordBusy(true); setRecordResult(null);
+    try {
+      const value = await api.recordRfDetection(missionId, {
+        freqMHz: Number(rfInput.freqMHz), dbm: Number(rfInput.dbm), classification: rfInput.classification.trim(),
+        confidence: Number(rfInput.confidence) / 100, lat: Number(rfInput.lat), lng: Number(rfInput.lng), t: new Date(rfInput.t).getTime(),
+      }, token);
+      setRf((items) => [value, ...items.filter((item) => item.id !== value.id)]);
+      setSelected(value.id);
+      setRecordResult({ tone: 'ok', text: 'RF detection recorded and marked as operator-entered.' });
+    } catch (err) {
+      setRecordResult({ tone: 'crit', text: err instanceof Error ? err.message : 'The backend refused the RF detection.' });
+    } finally { setRecordBusy(false); }
+  };
+
+  const recordCamera = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!token || !missionId) return;
+    setRecordBusy(true); setRecordResult(null);
+    try {
+      const value = await api.recordCameraDetection(missionId, {
+        label: cameraInput.label, confidence: Number(cameraInput.confidence) / 100,
+        lat: Number(cameraInput.lat), lng: Number(cameraInput.lng), t: new Date(cameraInput.t).getTime(),
+      }, token);
+      setCamera((items) => [value, ...items.filter((item) => item.id !== value.id)]);
+      setRecordResult({ tone: 'ok', text: 'Camera detection recorded and marked as operator-entered.' });
+    } catch (err) {
+      setRecordResult({ tone: 'crit', text: err instanceof Error ? err.message : 'The backend refused the camera detection.' });
+    } finally { setRecordBusy(false); }
+  };
 
   // Marks one detection reviewed. The table only changes once the backend returns the stored record.
   const markReviewed = async (detection: RFDetection) => {
@@ -134,7 +176,7 @@ export default function RFIntelligence() {
   const hasTraining = simRf.length > 0 || simCam.length > 0;
 
   return <div className="page">
-    <PageHeader title="Detections" description="Radio-frequency and camera detections recorded by aircraft and stored by the backend. Classifications and confidence values are as reported by the aircraft and are unverified until reviewed."
+    <PageHeader title="Detections" description="Review aircraft reports or enter RF and camera observations for a mission. Every record shows whether it came from the aircraft or an operator."
       actions={<button type="button" className="btn" disabled={!missionId || loading} onClick={() => setReload((n) => n + 1)}><RefreshCw size={16} aria-hidden />{loading ? 'Loading…' : 'Refresh'}</button>} />
 
     {!eligible.length && !hasTraining ? <EmptyState icon={AudioWaveform} title="No missions with detections">Detections are recorded during submitted missions. Commanders see the missions they planned; analysts see every mission.</EmptyState> : <>
@@ -165,6 +207,36 @@ export default function RFIntelligence() {
         ...(hasTraining ? [{ id: 'training' as const, label: 'Training simulation' }] : []),
       ]} />
 
+      {recordResult ? <Alert tone={recordResult.tone} live="polite">{recordResult.text}</Alert> : null}
+      {mission && canRecord && tab === 'rf' ? <Panel title="Record an RF detection" description="Enter a field observation. It will be labeled operator-entered." collapsible defaultOpen={false}>
+        <form className="stack" onSubmit={(event) => { void recordRf(event); }}>
+          <div className="grid-3">
+            <div className="field"><label htmlFor="rf-frequency">Frequency (MHz)</label><input id="rf-frequency" type="number" min="100" max="6000" step="any" required value={rfInput.freqMHz} onChange={(e) => setRfInput({ ...rfInput, freqMHz: e.target.value })} /></div>
+            <div className="field"><label htmlFor="rf-level">Signal level (dBm)</label><input id="rf-level" type="number" min="-160" max="30" step="any" required value={rfInput.dbm} onChange={(e) => setRfInput({ ...rfInput, dbm: e.target.value })} /></div>
+            <div className="field"><label htmlFor="rf-confidence">Confidence (%)</label><input id="rf-confidence" type="number" min="0" max="100" step="1" required value={rfInput.confidence} onChange={(e) => setRfInput({ ...rfInput, confidence: e.target.value })} /></div>
+            <div className="field"><label htmlFor="rf-lat">Latitude</label><input id="rf-lat" type="number" min="-90" max="90" step="any" required value={rfInput.lat} onChange={(e) => setRfInput({ ...rfInput, lat: e.target.value })} /></div>
+            <div className="field"><label htmlFor="rf-lng">Longitude</label><input id="rf-lng" type="number" min="-180" max="180" step="any" required value={rfInput.lng} onChange={(e) => setRfInput({ ...rfInput, lng: e.target.value })} /></div>
+            <div className="field"><label htmlFor="rf-time">Observed at</label><input id="rf-time" type="datetime-local" required value={rfInput.t} onChange={(e) => setRfInput({ ...rfInput, t: e.target.value })} /></div>
+          </div>
+          <div className="field"><label htmlFor="rf-classification">Classification</label><input id="rf-classification" maxLength={120} required value={rfInput.classification} onChange={(e) => setRfInput({ ...rfInput, classification: e.target.value })} placeholder="e.g. Unknown transmitter" /></div>
+          <div className="button-row"><button type="submit" className="btn primary" disabled={recordBusy}>{recordBusy ? 'Saving…' : 'Save RF detection'}</button></div>
+        </form>
+      </Panel> : null}
+      {mission && canRecord && tab === 'camera' ? <Panel title="Record a camera detection" description="Log a visual observation. It will be labeled operator-entered." collapsible defaultOpen={false}>
+        <form className="stack" onSubmit={(event) => { void recordCamera(event); }}>
+          <div className="grid-3">
+            <div className="field"><label htmlFor="camera-label">Detection label</label><select id="camera-label" value={cameraInput.label} onChange={(e) => setCameraInput({ ...cameraInput, label: e.target.value })}>
+              <option>Human</option><option>Antenna</option><option>Obstacle</option><option>Structure</option><option>Radio equipment</option>
+            </select></div>
+            <div className="field"><label htmlFor="camera-confidence">Confidence (%)</label><input id="camera-confidence" type="number" min="0" max="100" step="1" required value={cameraInput.confidence} onChange={(e) => setCameraInput({ ...cameraInput, confidence: e.target.value })} /></div>
+            <div className="field"><label htmlFor="camera-time">Observed at</label><input id="camera-time" type="datetime-local" required value={cameraInput.t} onChange={(e) => setCameraInput({ ...cameraInput, t: e.target.value })} /></div>
+            <div className="field"><label htmlFor="camera-lat">Latitude</label><input id="camera-lat" type="number" min="-90" max="90" step="any" required value={cameraInput.lat} onChange={(e) => setCameraInput({ ...cameraInput, lat: e.target.value })} /></div>
+            <div className="field"><label htmlFor="camera-lng">Longitude</label><input id="camera-lng" type="number" min="-180" max="180" step="any" required value={cameraInput.lng} onChange={(e) => setCameraInput({ ...cameraInput, lng: e.target.value })} /></div>
+          </div>
+          <div className="button-row"><button type="submit" className="btn primary" disabled={recordBusy}>{recordBusy ? 'Saving…' : 'Save camera detection'}</button></div>
+        </form>
+      </Panel> : null}
+
       {loading && !loadedAt ? <Loading label="Loading detections…" /> : null}
 
       {tab === 'rf' && mission ? <div className="split">
@@ -176,11 +248,11 @@ export default function RFIntelligence() {
           {rf.length ? <Panel title={`Detection log (${rfRows.length})`} flush>
             {rfRows.length ? <div className="table-wrap" style={{ maxHeight: 480 }}><table className="data">
               <caption className="sr-only">RF detections, newest first. Times are UTC.</caption>
-              <thead><tr><th scope="col">Time (UTC)</th><th scope="col" className="num">Frequency</th><th scope="col" className="num">Level</th><th scope="col">Classification</th>
+              <thead><tr><th scope="col">Time (UTC)</th><th scope="col" className="num">Frequency</th><th scope="col" className="num">Level</th><th scope="col">Classification</th><th scope="col">Source</th>
                 <th scope="col" className="num">Reported confidence</th><th scope="col">Review</th><th scope="col"><span className="sr-only">Details</span></th></tr></thead>
               <tbody>{rfRows.map((d) => <tr key={d.id} className={selected === d.id ? 'selected' : undefined}>
                 <td className="mono nowrap">{utc(d.t, true)}</td><td className="num">{d.freqMHz} MHz</td><td className="num">{d.dbm} dBm</td>
-                <td>{d.classification || <span className="muted">Unclassified</span>}</td><td className="num">{pct(d.confidence)}</td><td>{reviewBadge(d.status)}</td>
+                <td>{d.classification || <span className="muted">Unclassified</span>}</td><td>{d.source === 'operator' ? `Operator-entered${d.recordedBy ? ` by ${d.recordedBy}` : ''}` : 'Aircraft'}</td><td className="num">{pct(d.confidence)}</td><td>{reviewBadge(d.status, d.source)}</td>
                 <td className="row-action"><button type="button" className="btn small" aria-pressed={selected === d.id} onClick={() => { setSelected(d.id); setReviewResult(null); }}>Details</button></td>
               </tr>)}</tbody></table></div>
               : <div className="panel-body"><p className="muted">No detections match these filters.</p></div>}
@@ -193,6 +265,7 @@ export default function RFIntelligence() {
               <div><dt>Received level</dt><dd>{active.dbm} dBm</dd></div>
               <div><dt>Classification</dt><dd>{active.classification || 'Unclassified'}</dd></div>
               <div><dt>Reported confidence</dt><dd>{pct(active.confidence)}</dd></div>
+              <div><dt>Source</dt><dd>{active.source === 'operator' ? `Operator-entered${active.recordedBy ? ` by ${active.recordedBy}` : ''}` : 'Aircraft'}</dd></div>
               <div><dt>Review status</dt><dd>{reviewBadge(active.status)}</dd></div>
               {active.reviewedAt ? <div><dt>Reviewed</dt><dd>{active.reviewedBy ?? 'Unknown operator'} · <span className="mono">{utc(active.reviewedAt, true)}</span></dd></div> : null}
               <div><dt>Recorded</dt><dd className="mono">{utc(active.t, true)}</dd></div>
@@ -222,9 +295,9 @@ export default function RFIntelligence() {
       {tab === 'camera' && mission ? <Panel title={`Camera detections (${camRows.length})`} flush>
         {camRows.length ? <div className="table-wrap"><table className="data">
           <caption className="sr-only">Camera detections, newest first</caption>
-          <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Label</th><th scope="col" className="num">Model confidence</th><th scope="col">Location</th><th scope="col">Review</th></tr></thead>
+          <thead><tr><th scope="col">Time (UTC)</th><th scope="col">Label</th><th scope="col" className="num">Reported confidence</th><th scope="col">Location</th><th scope="col">Source</th><th scope="col">Review</th></tr></thead>
           <tbody>{camRows.map((d) => <tr key={d.id}><td className="mono nowrap">{utc(d.t, true)}</td><td>{d.label}</td><td className="num">{pct(d.confidence)}</td>
-            <td className="mono">{coords(d.lat, d.lng)}</td><td><StatusBadge tone="warn" label="Unverified" title="Automatic classification; no review workflow exists for camera detections." /></td></tr>)}</tbody>
+            <td className="mono">{coords(d.lat, d.lng)}</td><td>{d.source === 'operator' ? `Operator-entered${d.recordedBy ? ` by ${d.recordedBy}` : ''}` : 'Aircraft'}</td><td><StatusBadge tone="warn" label="Unverified" title={d.source === 'operator' ? 'Operator-entered observation; not independently verified.' : 'Automatic classification; no review workflow exists for camera detections.'} /></td></tr>)}</tbody>
         </table></div> : <div className="panel-body"><EmptyState compact icon={Camera} title={camera.length ? 'No detections match this search' : 'No camera detections recorded'}>
           {camera.length ? 'Clear the search to see all camera detections.' : 'The aircraft has not reported camera detections for this mission.'}</EmptyState></div>}
       </Panel> : null}

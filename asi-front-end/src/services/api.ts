@@ -216,8 +216,12 @@ export const api = {
     request<TelemetryRecord[]>(`/telemetry/missions/${encodeURIComponent(missionId)}`, {}, token),
   rfDetections: (missionId: string, token: string) =>
     request<RFDetection[]>(`/telemetry/missions/${encodeURIComponent(missionId)}/rf`, {}, token),
+  recordRfDetection: (missionId: string, payload: { freqMHz: number; dbm: number; classification: string; confidence: number; lat: number; lng: number; t: number }, token: string) =>
+    request<RFDetection>(`/telemetry/missions/${encodeURIComponent(missionId)}/rf`, { method: 'POST', body: JSON.stringify(payload) }, token),
   cameraDetections: (missionId: string, token: string) =>
     request<CameraDetection[]>(`/telemetry/missions/${encodeURIComponent(missionId)}/camera`, {}, token),
+  recordCameraDetection: (missionId: string, payload: { label: string; confidence: number; lat: number; lng: number; t: number }, token: string) =>
+    request<CameraDetection>(`/telemetry/missions/${encodeURIComponent(missionId)}/camera`, { method: 'POST', body: JSON.stringify(payload) }, token),
   missionEvents: (missionId: string, token: string) =>
     request<MissionEvent[]>(`/telemetry/missions/${encodeURIComponent(missionId)}/events`, {}, token),
   getMission: (id: string, token: string) => request<MissionResponse>(`/missions/${encodeURIComponent(id)}`, {}, token),
